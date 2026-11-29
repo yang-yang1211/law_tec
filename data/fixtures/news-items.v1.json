@@ -6,8 +6,13 @@
       "recordType": "bill",
       "title": "示意法訊：租屋相關提案（虛構）",
       "summary": "此筆僅測試欄位呈現，不代表真實提案或法律資訊。",
-      "topicTags": ["租屋權益"],
-      "audienceTags": ["租屋族", "學生"],
+      "topicTags": [
+        "租屋權益"
+      ],
+      "audienceTags": [
+        "租屋族",
+        "學生"
+      ],
       "billStage": "unknown",
       "legalEffect": "unknown",
       "sourceStatusText": null,
@@ -28,7 +33,201 @@
       "verifiedAt": null,
       "verifiedBy": null,
       "notificationLevel": "none"
+    },
+    {
+      "id": "reg-rent-act-art10",
+      "recordType": "regulation",
+      "title": "租賃住宅市場發展及管理條例 第10條（出租人提前終止租約）",
+      "summary": "租賃期間如承租人毀損房屋未修繕或賠償、遲付租金達二個月租額經催告仍不付、未經同意轉租，或出租人為重新建築必要收回等情形，出租人可提前終止租約，承租人不得要求賠償。出租人須以書面並檢附事證通知：多數情形於終止前三十日，重新建築收回則於終止前三個月。",
+      "topicTags": [
+        "租屋權益"
+      ],
+      "audienceTags": [
+        "租屋族",
+        "學生"
+      ],
+      "billStage": null,
+      "legalEffect": "effective",
+      "sourceStatusText": "修正日期：民國112年02月08日",
+      "meetingStatus": null,
+      "publishedAt": null,
+      "updatedAt": "2023-02-08T00:00:00+08:00",
+      "meetingDate": null,
+      "source": {
+        "organization": "法務部全國法規資料庫",
+        "documentTitle": "租賃住宅市場發展及管理條例",
+        "url": "https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=D0060125&flno=10",
+        "publishedAt": null,
+        "accessedAt": "2026-11-30T01:07:00+08:00",
+        "citationLocator": "第10條"
+      },
+      "sourceExcerpt": "租賃期間發生下列情形之一者，出租人得提前終止租賃契約，且承租人不得要求任何賠償",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30T01:07:00+08:00",
+      "verifiedBy": "C",
+      "notificationLevel": "none"
+    },
+    {
+      "id": "reg-rent-act-art11",
+      "recordType": "regulation",
+      "title": "租賃住宅市場發展及管理條例 第11條（承租人提前終止租約）",
+      "summary": "租賃期間如承租人因疾病或意外需長期療養、房屋不合居住使用且經催告仍未修繕、房屋一部滅失難以居住，或因第三人主張權利致無法居住使用，承租人可提前終止租約，出租人不得要求賠償。承租人須於終止前三十日以書面並檢附事證通知出租人。",
+      "topicTags": [
+        "租屋權益"
+      ],
+      "audienceTags": [
+        "租屋族",
+        "學生"
+      ],
+      "billStage": null,
+      "legalEffect": "effective",
+      "sourceStatusText": "修正日期：民國112年02月08日",
+      "meetingStatus": null,
+      "publishedAt": null,
+      "updatedAt": "2023-02-08T00:00:00+08:00",
+      "meetingDate": null,
+      "source": {
+        "organization": "法務部全國法規資料庫",
+        "documentTitle": "租賃住宅市場發展及管理條例",
+        "url": "https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=D0060125&flno=11",
+        "publishedAt": null,
+        "accessedAt": "2026-11-30T01:06:00+08:00",
+        "citationLocator": "第11條"
+      },
+      "sourceExcerpt": "租賃期間發生下列情形之一者，承租人得提前終止租賃契約，且出租人不得要求任何賠償",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30T01:06:00+08:00",
+      "verifiedBy": "C",
+      "notificationLevel": "none"
+    },
+    {
+      "id": "bill-rent-act-amend-moi-2026",
+      "recordType": "bill",
+      "title": "租賃住宅市場發展及管理條例部分條文修正草案（內政部版）",
+      "summary": "尚待核對官方來源。目前僅有新聞報導指出：內政部修正草案已於2026年4月函報行政院審查，將先推動有共識的內容，原規劃的保障三年租期與限制續約租金漲幅未納入此次修法；草案尚未送立法院審議。",
+      "topicTags": [
+        "租屋權益"
+      ],
+      "audienceTags": [
+        "租屋族",
+        "學生"
+      ],
+      "billStage": "unknown",
+      "legalEffect": "not_promulgated",
+      "sourceStatusText": null,
+      "meetingStatus": null,
+      "publishedAt": null,
+      "updatedAt": null,
+      "meetingDate": null,
+      "source": {
+        "organization": "內政部（官方新聞稿待補）",
+        "documentTitle": null,
+        "url": null,
+        "publishedAt": null,
+        "accessedAt": null,
+        "citationLocator": null
+      },
+      "sourceExcerpt": null,
+      "verificationStatus": "needs_review",
+      "verifiedAt": null,
+      "verifiedBy": null,
+      "notificationLevel": "none"
+    },
+    {
+      "id": "notice-min-wage-2027",
+      "recordType": "official_notice",
+      "title": "行政院核定：116年1月1日起最低工資調升為月薪30,900元、時薪205元",
+      "summary": "最低工資審議會於2026年9月24日決議，自116年1月1日起每月最低工資由29,500元調至30,900元、每小時最低工資由196元調至205元，行政院已核定自116年1月起調升。",
+      "topicTags": [
+        "學生打工",
+        "勞動保障"
+      ],
+      "audienceTags": [
+        "學生"
+      ],
+      "billStage": null,
+      "legalEffect": null,
+      "sourceStatusText": "行政院核定自116年1月起再調升最低工資（勞動部公告文號：勞動條2字第1150148692號）",
+      "meetingStatus": null,
+      "publishedAt": "2026-10-14T00:00:00+08:00",
+      "updatedAt": null,
+      "meetingDate": null,
+      "source": {
+        "organization": "行政院（資料來源：勞動部）",
+        "documentTitle": "最低工資，連11年調升",
+        "url": "https://www.ey.gov.tw/Page/5A8A0CB5B41DA11E/f64a5c43-ba27-48fe-8827-150818b8b1b7",
+        "publishedAt": "2026-10-14T00:00:00+08:00",
+        "accessedAt": "2026-11-30T01:13:00+08:00",
+        "citationLocator": "行政院重要政策頁面第一段"
+      },
+      "sourceExcerpt": "行政院核定自116年1月起再調升最低工資",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30T01:13:00+08:00",
+      "verifiedBy": "C",
+      "notificationLevel": "important"
+    },
+    {
+      "id": "bill-gender-equality-work-2026",
+      "recordType": "bill",
+      "title": "性別平等工作法部分條文修正案（產假延長為14週等）",
+      "summary": "立法院於2026年11月13日三讀通過。產假由8週延長為14週，陪產檢及陪產假由7日增為14日，育兒留職停薪及育兒假的子女年齡放寬至8歲以下。修正條文施行日期由行政院定之；勞動部規劃116年1月1日上路，但查核時尚未確認總統公布及行政院指定的施行日。",
+      "topicTags": [
+        "勞動保障"
+      ],
+      "audienceTags": [],
+      "billStage": "third_reading_passed",
+      "legalEffect": "not_promulgated",
+      "sourceStatusText": "預計總統公布後，勞動部報請行政院指定施行日期（行政院第4030次會議報告，115年11月19日）",
+      "meetingStatus": null,
+      "publishedAt": "2026-11-13T00:00:00+08:00",
+      "updatedAt": null,
+      "meetingDate": null,
+      "source": {
+        "organization": "勞動部",
+        "documentTitle": "立法院三讀通過《性別平等工作法》與《就業保險法》修正案",
+        "url": "https://www.mol.gov.tw/1607/1632/1633/100107/",
+        "publishedAt": "2026-11-13T00:00:00+08:00",
+        "accessedAt": "2026-11-30T01:25:00+08:00",
+        "citationLocator": "勞動部新聞稿第一段"
+      },
+      "sourceExcerpt": "立法院今(13)日三讀通過《性別平等工作法》及《就業保險法》修正草案",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30T01:25:00+08:00",
+      "verifiedBy": "C",
+      "notificationLevel": "important"
+    },
+    {
+      "id": "reg-delivery-worker-act",
+      "recordType": "regulation",
+      "title": "外送員權益保障及外送平臺管理法",
+      "summary": "2026年1月6日立法院三讀通過，1月21日總統公布，依第28條自公布後六個月施行，已於2026年7月21日施行。外送員每筆訂單基本報酬不得低於依外送服務期間比例換算最低時薪的1.25倍，並設最低保障金額45元。",
+      "topicTags": [
+        "學生打工",
+        "勞動保障"
+      ],
+      "audienceTags": [
+        "學生"
+      ],
+      "billStage": null,
+      "legalEffect": "effective",
+      "sourceStatusText": "中華民國一百十五年一月二十一日總統華總一義字第11500005941號令制定公布全文28條；依第28條規定：自公布後六個月施行",
+      "meetingStatus": null,
+      "publishedAt": "2026-01-21T00:00:00+08:00",
+      "updatedAt": null,
+      "meetingDate": null,
+      "source": {
+        "organization": "法務部全國法規資料庫",
+        "documentTitle": "外送員權益保障及外送平臺管理法",
+        "url": "https://law.moj.gov.tw/News/NewsDetail.aspx?msgid=196326",
+        "publishedAt": "2026-01-21T00:00:00+08:00",
+        "accessedAt": "2026-11-30T01:26:00+08:00",
+        "citationLocator": "第5條、第28條"
+      },
+      "sourceExcerpt": "依第 28 條規定:自公布後六個月施行",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30T01:26:00+08:00",
+      "verifiedBy": "C",
+      "notificationLevel": "none"
     }
   ]
 }
-
