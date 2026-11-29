@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local Wrangler development. Never commit the copied file.
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+# Use sb_publishable_... (preferred) or the legacy anon JWT.
+SUPABASE_ANON_KEY=
+ALLOWED_ORIGINS=http://localhost:8787

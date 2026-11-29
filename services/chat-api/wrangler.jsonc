@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "law-radar-chat-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-29",
+  "vars": {
+    "ALLOWED_ORIGINS": ""
+  }
+}

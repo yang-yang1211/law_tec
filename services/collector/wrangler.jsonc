@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "law-radar-raw-collector",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-29",
+  "triggers": {
+    "crons": ["0 1 * * *"]
+  },
+  "vars": {
+    "RAW_STORAGE_BUCKET": ""
+  }
+}

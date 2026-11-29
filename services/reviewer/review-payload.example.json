@@ -1,0 +1,32 @@
+{
+  "id": "REPLACE_WITH_STABLE_NEWS_ITEM_ID",
+  "recordType": "regulation",
+  "title": "REPLACE_WITH_EXACT_OFFICIAL_TITLE",
+  "summary": "填入經人工核對的30字內重點",
+  "topicTags": ["租屋權益"],
+  "audienceTags": ["租屋族"],
+  "billStage": null,
+  "legalEffect": "unknown",
+  "sourceStatusText": null,
+  "meetingStatus": null,
+  "publishedAt": null,
+  "updatedAt": null,
+  "meetingDate": null,
+  "source": {
+    "organization": "REPLACE_WITH_REGISTERED_OFFICIAL_ORGANIZATION",
+    "documentTitle": "REPLACE_WITH_EXACT_OFFICIAL_TITLE",
+    "url": "https://REPLACE_WITH_EXACT_RAW_SOURCE_URL",
+    "publishedAt": null,
+    "publishedDate": null,
+    "accessedAt": "REPLACE_WITH_ACTUAL_REVIEW_TIME_ISO8601_WITH_TIMEZONE",
+    "citationLocator": "REPLACE_WITH_ARTICLE_NUMBER_PAGE_OR_OFFICIAL_RECORD_ID"
+  },
+  "sourceExcerpt": "REPLACE_WITH_VERBATIM_TEXT_FROM_THE_RAW_DOCUMENT",
+  "notificationLevel": "none",
+  "chunks": [
+    {
+      "content": "REPLACE_WITH_VERBATIM_CITABLE_SOURCE_TEXT",
+      "citationLocator": "REPLACE_WITH_ARTICLE_NUMBER_OR_SECTION"
+    }
+  ]
+}
