@@ -1,0 +1,148 @@
+// server/index.js
+// 法訊雷達｜伺服器入口（目前只有 LINE 相關路由，Issue #5）
+// 啟動：node server/index.js   （PORT 預設 3000）
+//
+// 路由：
+//   POST /line/webhook              LINE Webhook（需原始 body 驗簽）
+//   POST /api/line/link/start       { webUserId, linkToken } → { redirectUrl }
+//   GET  /api/line/link/status?webUserId=...
+//   POST /api/line/unlink           { webUserId }
+//   POST /api/line/mock/link-token  { lineUserId } → { linkToken }（僅模擬模式）
+//   GET  /api/line/preferences?webUserId=...
+//   POST /api/line/preferences      { webUserId, consent?, notificationsEnabled?, topicTags?, audienceTags? }
+//   POST /api/line/notify/preview   用共用 fixture 試算誰會收到通知，不送出
+//   POST /api/line/notify/run       用共用 fixture 執行通知（僅模擬模式；實際推播要另外確認後手動執行）
+//
+// ⚠ 模擬：webUserId 目前由請求傳入。正式版必須改由登入 session 取得，不可信任前端。
+
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const webhook = require("./line/webhook");
+const accountLink = require("./line/account-link");
+const preferences = require("./line/preferences");
+const notifications = require("./line/notifications");
+const store = require("./line/store");
+
+const FIXTURE_PATH = path.join(__dirname, "..", "data", "fixtures", "news-items.v1.json");
+
+function loadFixtureItems() {
+  return JSON.parse(fs.readFileSync(FIXTURE_PATH, "utf8")).items;
+}
+
+// 本機開發時讓 prototype（file:// 或其他 port）可以呼叫 API
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+const MAX_BODY_BYTES = 1024 * 1024;
+
+function readRawBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", chunk => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error("body too large"), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+function sendJson(res, status, body) {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", ...CORS_HEADERS });
+  res.end(JSON.stringify(body));
+}
+
+function parseJson(raw) {
+  try {
+    return JSON.parse(raw.toString("utf8") || "{}");
+  } catch {
+    return null;
+  }
+}
+
+function createServer({ env = process.env } = {}) {
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url, "http://localhost");
+    try {
+      if (req.method === "OPTIONS") {
+        res.writeHead(204, CORS_HEADERS);
+        return res.end();
+      }
+
+      if (req.method === "POST" && url.pathname === "/line/webhook") {
+        const rawBody = await readRawBody(req);
+        const result = webhook.handleWebhook({ rawBody, signature: req.headers["x-line-signature"], env });
+        return sendJson(res, result.status, result.body);
+      }
+
+      if (req.method === "GET" && url.pathname === "/api/line/link/status") {
+        const webUserId = url.searchParams.get("webUserId");
+        if (!webUserId) return sendJson(res, 400, { error: "webUserId 必填" });
+        return sendJson(res, 200, accountLink.getLinkStatus(webUserId));
+      }
+
+      if (req.method === "GET" && url.pathname === "/api/line/preferences") {
+        const webUserId = url.searchParams.get("webUserId");
+        if (!webUserId) return sendJson(res, 400, { error: "webUserId 必填" });
+        return sendJson(res, 200, {
+          ...preferences.getPreferences(webUserId),
+          vocabulary: { topicTags: preferences.TOPIC_TAGS, audienceTags: preferences.AUDIENCE_TAGS },
+        });
+      }
+
+      if (req.method === "POST" && url.pathname.startsWith("/api/line/")) {
+        const body = parseJson(await readRawBody(req));
+        if (!body) return sendJson(res, 400, { error: "invalid_json" });
+
+        if (url.pathname === "/api/line/link/start") {
+          return sendJson(res, 200, accountLink.startLink(body.webUserId, body.linkToken));
+        }
+        if (url.pathname === "/api/line/unlink") {
+          if (!body.webUserId) return sendJson(res, 400, { error: "webUserId 必填" });
+          return sendJson(res, 200, accountLink.unlink(body.webUserId));
+        }
+        if (url.pathname === "/api/line/mock/link-token" && accountLink.isMockMode(env)) {
+          return sendJson(res, 200, await accountLink.issueLinkToken(body.lineUserId, { env }));
+        }
+        if (url.pathname === "/api/line/preferences") {
+          const { webUserId, ...patch } = body;
+          return sendJson(res, 200, preferences.updatePreferences(webUserId, patch));
+        }
+        if (url.pathname === "/api/line/notify/preview") {
+          const results = await notifications.runNotifications(loadFixtureItems(), { env, dryRun: true });
+          return sendJson(res, 200, { mock: accountLink.isMockMode(env), results });
+        }
+        if (url.pathname === "/api/line/notify/run" && accountLink.isMockMode(env)) {
+          const results = await notifications.runNotifications(loadFixtureItems(), { env });
+          return sendJson(res, 200, { mock: true, results, outbox: store.mockOutbox });
+        }
+      }
+
+      return sendJson(res, 404, { error: "not_found" });
+    } catch (err) {
+      const status = err.status || (/必填/.test(err.message) ? 400 : 500);
+      if (status === 500) console.error(err);
+      return sendJson(res, status, { error: status === 500 ? "internal_error" : err.message });
+    }
+  });
+}
+
+if (require.main === module) {
+  const port = Number(process.env.PORT) || 3000;
+  createServer().listen(port, () => {
+    const mode = accountLink.isMockMode() ? "模擬模式（不呼叫 LINE API）" : "LINE API 模式";
+    console.log(`法訊雷達 server: http://localhost:${port}  ${mode}`);
+  });
+}
+
+module.exports = { createServer };

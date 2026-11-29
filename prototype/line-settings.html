@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LINE 通知設定（模擬）</title>
+  <style>body{margin:0;padding:24px 16px;font-family:"Noto Sans TC",system-ui,sans-serif;background:#f6f8f5}</style>
+</head>
+<body>
+  <!-- 單獨測試 line-settings.js 用；先執行 node server/index.js -->
+  <div id="line-settings"></div>
+  <script src="line-settings.js"></script>
+  <script>
+    LawRadarLineSettings.mount(document.getElementById("line-settings"), {
+      apiBase: "http://localhost:3000",
+      webUserId: "demo-web-user",
+    });
+  </script>
+</body>
+</html>
