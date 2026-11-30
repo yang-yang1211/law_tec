@@ -4,6 +4,6 @@
   "main": "src/index.js",
   "compatibility_date": "2026-11-29",
   "vars": {
-    "ALLOWED_ORIGINS": ""
+    "ALLOWED_ORIGINS": "https://law-tec.yang20041211.workers.dev"
   }
 }

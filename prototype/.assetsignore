@@ -1,3 +1,7 @@
 src/**
 wrangler.jsonc
 .assetsignore
+/.wrangler/**
+/.dev.vars*
+/.env*
+*.map
