@@ -10,6 +10,7 @@
 const crypto = require("node:crypto");
 const store = require("./store");
 const accountLink = require("./account-link");
+const chat = require("./chat");
 
 function verifySignature(rawBody, signature, channelSecret) {
   if (!channelSecret || typeof signature !== "string" || signature === "") return false;
@@ -20,10 +21,22 @@ function verifySignature(rawBody, signature, channelSecret) {
 }
 
 // 依事件類型分派；尚未支援的類型直接略過
-function dispatchEvent(event, now) {
+async function dispatchEvent(event, { env, now, fetchImpl }) {
   switch (event.type) {
-    case "accountLink":
-      return accountLink.handleAccountLinkEvent(event, now);
+    case "message":
+      return chat.handleMessageEvent(event, { env, fetchImpl });
+    case "accountLink": {
+      const result = accountLink.handleAccountLinkEvent(event, now);
+      // 回覆失敗不影響連結結果，也不讓事件被重新處理
+      const reply = await chat.replyText(
+        event.replyToken,
+        result.ok
+          ? "✅ 已完成帳號連結。可以到網站的 LINE 通知設定選擇要接收的議題。"
+          : "帳號連結沒有完成，請重新輸入「連結」再試一次。",
+        { env, fetchImpl },
+      ).catch(err => ({ ok: false, error: err.message }));
+      return { ...result, replyError: reply.ok ? undefined : reply.error };
+    }
     case "unfollow": // 使用者封鎖官方帳號 → 停止推播
       if (event.source && event.source.userId) store.blockedLineUsers.add(event.source.userId);
       return { ok: true };
@@ -36,7 +49,7 @@ function dispatchEvent(event, now) {
 }
 
 // rawBody 必須是 Buffer 或原始字串，不可是重新 JSON.stringify 過的內容
-function handleWebhook({ rawBody, signature, env = process.env, now = Date.now() }) {
+async function handleWebhook({ rawBody, signature, env = process.env, now = Date.now(), fetchImpl = fetch }) {
   const secret = env.LINE_CHANNEL_SECRET;
   if (!secret) return { status: 500, body: { error: "missing_channel_secret" } };
   if (!verifySignature(rawBody, signature, secret)) {
@@ -58,8 +71,14 @@ function handleWebhook({ rawBody, signature, env = process.env, now = Date.now()
       results.push({ id, type: event.type, skipped: "duplicate" });
       continue;
     }
-    const result = dispatchEvent(event, now);
-    if (id) store.processedEvents.add(id);
+    if (id) store.processedEvents.add(id); // 先標記，避免同一事件同時被處理兩次
+    let result;
+    try {
+      result = await dispatchEvent(event, { env, now, fetchImpl });
+    } catch (err) {
+      if (id) store.processedEvents.delete(id); // 失敗就取消標記，讓 LINE 重送時能再試
+      throw err;
+    }
     results.push({ id, type: event.type, ...result });
   }
   return { status: 200, body: { results } };
