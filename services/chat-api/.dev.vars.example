@@ -1,0 +1,10 @@
+# Copy to .dev.vars for local Wrangler development. Never commit the copied file.
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+# Use sb_publishable_... (preferred) or the legacy anon JWT.
+SUPABASE_ANON_KEY=
+ALLOWED_ORIGINS=http://localhost:8787
+VECTOR_MATCH_THRESHOLD=0.75
+# Optional for local-only Ollama; omit these to answer from database excerpts.
+# INFERENCE_SERVICE_URL=http://127.0.0.1:11434
+# OLLAMA_MODEL=qwen3:4b
+# OLLAMA_EMBEDDING_MODEL=YOUR_INSTALLED_EMBEDDING_MODEL

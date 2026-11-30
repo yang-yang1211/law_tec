@@ -1,12 +1,12 @@
 # 推薦排序規則 v1
 
-> 對應 Issue #2。程式：`prototype/recommendation.js`；資料格式依 [資料契約 v1.0.0](資料契約.md)。
+> 對應 Issue #2。原型程式：`prototype/recommendation.js`；正式 Feed API：`services/feed-api/src/ranking.js`；資料格式依 [資料契約 v1.0.2](資料契約.md)。
 > 本文件例子使用 `prototype/demo-items.js` 的虛構示意資料，不是法律資訊。
 
 ## 輸入
 
-- **法訊**：資料契約 v1.0.0 的 `NewsItem[]`
-- **使用者偏好**：`{ topicTags: [...], audienceTags: [...] }`
+- **法訊**：資料契約 v1.0.2 的 `NewsItem[]`
+- **使用者偏好**：`{ topicTags: [...], audienceTags: [...] }`。首版身分標籤為「租屋族、學生、勞工」。
 - **基準時間 `now`**：由呼叫端傳入，排序函式本身不讀取目前時間，所以相同輸入一定得到相同結果
 
 ## 計分公式

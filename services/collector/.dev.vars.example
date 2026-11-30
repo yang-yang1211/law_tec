@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local Wrangler development. Never commit the copied file.
+SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+SUPABASE_SECRET_KEY=
+INGEST_CRON_TOKEN=
+# Optional private Supabase Storage bucket for raw PDF files.
+RAW_STORAGE_BUCKET=

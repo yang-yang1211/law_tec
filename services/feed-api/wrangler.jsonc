@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json.schemastore.org/wrangler.json",
+  "name": "law-radar-feed-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-29",
+  "vars": {
+    "ALLOWED_ORIGINS": "https://law-tec.yang20041211.workers.dev"
+  }
+}
