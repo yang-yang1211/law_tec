@@ -1,4 +1,5 @@
 import { SOURCES, getSource } from "./sources.js";
+import { fingerprintSourceContent } from "./article-content.mjs";
 
 const MAX_REDIRECTS = 4;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
@@ -129,7 +130,7 @@ async function fetchAndStoreRaw(source, endpoint, registeredAllowedHosts, supaba
 
   const contentType = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "application/octet-stream";
   const bytes = await readBodyLimited(response, MAX_BODY_BYTES);
-  const contentHash = await sha256Hex(bytes);
+  const rawBytesHash = await sha256Hex(bytes);
   const fetchedAt = new Date().toISOString();
   const isText = TEXTUAL_TYPES.some((type) => type.startsWith("+") ? contentType.endsWith(type) : contentType.startsWith(type));
 
@@ -138,7 +139,7 @@ async function fetchAndStoreRaw(source, endpoint, registeredAllowedHosts, supaba
   if (isText) {
     rawText = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
   } else if (contentType === "application/pdf" && env.RAW_STORAGE_BUCKET) {
-    rawStoragePath = `raw/${source.id}/${contentHash}.pdf`;
+    rawStoragePath = `raw/${source.id}/${rawBytesHash}.pdf`;
     await uploadRawObject(supabase, env.RAW_STORAGE_BUCKET, rawStoragePath, bytes, contentType);
   } else {
     throw new Error(`unsupported content type ${contentType}; PDFs require RAW_STORAGE_BUCKET`);
@@ -147,8 +148,11 @@ async function fetchAndStoreRaw(source, endpoint, registeredAllowedHosts, supaba
   const verifiedFinalUrl = canonicalize(finalUrl || response.url || endpoint.href);
   assertEndpointAllowed(source, verifiedFinalUrl.href, registeredAllowedHosts);
   const publishedAt = findLabeledDate(rawText || "", "公布日期|發布日期");
+  const pageUpdatedDate = findLabeledDate(rawText || "", "修正日期|更新日期|修訂日期");
   const sourceUpdatedAt = parseHttpDate(response.headers.get("last-modified"))
-    || findLabeledDate(rawText || "", "修正日期|更新日期|修訂日期");
+    || pageUpdatedDate;
+  const fingerprint = await fingerprintSourceContent(source, rawText, rawBytesHash, pageUpdatedDate);
+  const contentHash = fingerprint.contentHash;
   const row = {
     source_id: source.id,
     source_url: endpoint.href,
@@ -172,11 +176,14 @@ async function fetchAndStoreRaw(source, endpoint, registeredAllowedHosts, supaba
       http_status: response.status,
       content_length: bytes.byteLength,
       redirect_count: redirectCount,
+      content_hash_basis: fingerprint.basis,
+      raw_bytes_sha256: rawBytesHash,
     },
     error_message: null,
   };
 
   const stored = await upsertLatestRawDocument(supabase, row);
+  const prunedVersionCount = await pruneSupersededRawDocuments(supabase, source.id, row.canonical_url);
   console.log(JSON.stringify({
     event: "raw_document_upserted",
     sourceId: source.id,
@@ -187,11 +194,13 @@ async function fetchAndStoreRaw(source, endpoint, registeredAllowedHosts, supaba
     fetchedAt,
     outcome: stored.outcome,
     rawDocumentId: stored.rawDocumentId,
+    prunedVersionCount,
   }));
   return {
     status: stored.outcome === "same_content" ? "unchanged_content" : "fetched",
     rawDocumentId: stored.rawDocumentId,
     contentHash,
+    prunedVersionCount,
     fetchedAt,
     contentType,
   };
@@ -288,6 +297,26 @@ async function upsertLatestRawDocument(supabase, row) {
     throw new Error("latest raw document RPC returned an invalid result");
   }
   return { outcome: result.outcome, rawDocumentId: result.raw_document_id };
+}
+
+async function pruneSupersededRawDocuments(supabase, sourceId, canonicalUrl) {
+  const endpoint = new URL("/rest/v1/rpc/prune_superseded_raw_documents", supabase.url);
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      ...Object.fromEntries(supabaseHeaders(supabase)),
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ p_source_id: sourceId, p_canonical_url: canonicalUrl }),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`raw version retention RPC failed with HTTP ${response.status}: ${detail.slice(0, 300)}`);
+  }
+  const count = await response.json();
+  if (!Number.isInteger(count) || count < 0) throw new Error("raw version retention RPC returned an invalid count");
+  return count;
 }
 
 async function uploadRawObject(supabase, bucket, path, bytes, contentType) {

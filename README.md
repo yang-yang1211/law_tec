@@ -6,7 +6,7 @@
 
 [法訊雷達網站](https://law-tec.yang20041211.workers.dev/)
 
-目前階段：**MVP 串接已部署，正式文章仍待人工核對**。Supabase migrations 已套用至 `20261130000600`；網站、Feed、Chat、Collector Workers 已部署。Collector 目前只寫入原始資料，Cron 已停用；收集改由子代理在本輪半小時內手動追蹤。每個來源網址只有一筆 current 資料供分類與審核，舊版本留作稽核，不會重複進待審清單。來源日期只採明載值，未明載就留空。正式 `news_items` 目前為 0 筆，正式 Feed 暫無可推送文章，Chat 會拒答。
+目前階段：**MVP 串接已部署，正式文章仍待人工核對**。Supabase migrations 已套用至 `20261130000700`；網站、Feed、Chat、Collector Workers 已部署。Collector Cron 已停用；半小時手動追蹤已完成，正式資料庫現在三個來源各一筆 current，未發布舊 raw 已清除並將候選／待辦快照留在 `review_events`。已發布文章引用的原始資料會保留。來源日期只採明載值，未明載就留空。正式 `news_items` 目前為 0 筆，正式 Feed 暫無可推送文章，Chat 會拒答。
 
 ## 專案文件
 

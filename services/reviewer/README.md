@@ -1,6 +1,6 @@
 # 人工複核與發布 CLI
 
-這個工具提供維護者查看候選資料、檢查原始文件，並在**明確人工決定發布**後，透過單一 Supabase RPC 寫入正式資料。分類器本身沒有呼叫此 CLI 的功能，也不能把資料自動標成 `verified`。只有 `raw_documents.is_current = true` 的最新版本可以發布；較舊版本保留作稽核，其待審工作會收束並留下取代事件。
+這個工具提供維護者查看候選資料、檢查原始文件，並在**明確人工決定發布**後，透過單一 Supabase RPC 寫入正式資料。分類器本身沒有呼叫此 CLI 的功能，也不能把資料自動標成 `verified`。只有 `raw_documents.is_current = true` 的最新版本可以發布；未發布的舊 raw 由 Collector 清除，候選／待辦狀態快照留在 `review_events`；已發布文章引用的 raw 會保留。
 
 ## 設定
 

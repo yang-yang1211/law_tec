@@ -71,7 +71,7 @@ order by t.created_at asc;
 
 此查詢只讀取資料，不會變更審核狀態。
 
-只審查 `is_current = true` 的原始資料。新版本取代舊版本時，舊版保留供稽核，未完成的舊待辦會標記為 `dismissed`，並在 `review_events` 留下 `superseded` 事件。不要發布已被取代的舊版候選；請審查最新 current 版本。
+只審查 `is_current = true` 的原始資料。新版本取代舊版本時，Collector 會先把候選與待辦快照存入 `review_events`，再移除未發布且未被正式文章引用的舊 raw；已發布文章引用的 raw 保留。舊候選不會改綁到新 raw，也不能直接發布；請對最新 current 重新執行分類後再審查。
 
 ## 逐筆核對清單
 

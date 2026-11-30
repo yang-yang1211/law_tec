@@ -1,6 +1,6 @@
 # Supabase 資料庫
 
-這個目錄保存法訊雷達的資料庫 migration。正式 Supabase 已套用至 `20261130000600`；最新狀態以 `npx supabase migration list --remote=<project-ref>` 核對。
+這個目錄保存法訊雷達的資料庫 migration。正式 Supabase 已套用至 `20261130000700`；新增 migration 後，以 `npx supabase migration list --remote` 核對遠端版本。
 
 ## 套用前
 
@@ -12,7 +12,7 @@
 ## 資料流
 
 - `source_registry`：核准來源與允許主機；不等於已啟用收集。
-- `raw_documents`：原始抓取內容和來源證據，僅伺服器端可讀寫。每個來源端點只有一筆最新版本為 `is_current=true`；歷史 raw 保留供稽核，不會再分類或發布。
+- `raw_documents`：原始抓取內容和來源證據，僅伺服器端可讀寫。每個來源端點只有一筆最新版本為 `is_current=true`。未發布、未被正式文章引用的舊版本會移除；相關候選與待辦快照留在 `review_events`。已發布文章引用的來源原文會保留，確保引用可回查。
 - `news_candidates`：自動檢查／AI 分類草稿與複核狀態，僅伺服器端可讀寫。
 - `review_tasks`、`review_events`：維護者待辦和審查紀錄，不公開給瀏覽器。
 - `news_items`：人工核對後的正式資料；摘要限制 30 字。瀏覽器只能讀取有 HTTPS 來源的 `verified` 記錄。
