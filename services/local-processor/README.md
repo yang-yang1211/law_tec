@@ -1,6 +1,6 @@
 # 本機資料分類與摘要處理器
 
-工具從 Supabase 讀取 `raw_documents.processing_status = fetched` 且 `is_current = true` 的最新原始資料，完成來源與範圍規則檢查後，呼叫本機 Ollama 產生分類、逐字引文、30 字內摘要與 8–28 字短標題。較舊版本保留供稽核，不會重複產生候選。草稿存入 `news_candidates`，由人工複核後發布。
+工具從 Supabase 讀取 `raw_documents.processing_status = fetched` 且 `is_current = true` 的最新原始資料，完成來源與範圍規則檢查後，呼叫本機 Ollama 產生分類、逐字引文、30 字內摘要與 8–28 字短標題。未發布舊 raw 會由 Collector retention RPC 移除，相關候選／待辦快照保存於 `review_events`；正式文章引用的 raw 保留。草稿存入 `news_candidates`，由人工複核後發布。
 
 ## 執行方式
 

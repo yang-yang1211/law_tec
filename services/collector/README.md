@@ -35,8 +35,8 @@ npx wrangler deploy
 
 - 只接受 HTTPS，主機必須與來源登錄的完整 hostname 相符；每次重新導向都重新檢查 hostname，最多四次。
 - 目前上限為每個回應 4 MiB。HTML／JSON／XML／純文字原樣解碼存 `raw_text`；PDF 原始位元組存私有 Storage。
-- 每筆記錄保存 `source_url`、最終 `canonical_url`、`fetched_at`、HTTP ETag／Last-Modified、內容類型和 SHA-256。設定檔可提供已核對的法規標題與條號；只在原文出現明確「公布日期／發布日期」時填 `published_at`，只有 HTTP Last-Modified 或原文明確修正／更新日期時填 `source_updated_at`。不把抓取時間偽裝成公布時間。
-- HTTP 304 不新增資料。每個 `source_id + canonical_url` 只保留一筆 `is_current=true` 的最新原始資料；相同雜湊沿用同一列，新雜湊建立 current 版本並將舊版標為歷史版本。舊 raw 文件保留供審計，不再進入處理器或待審清單。寫入由僅限 `service_role` 執行的 `upsert_latest_raw_document` RPC 原子完成。
+- 每筆記錄保存 `source_url`、最終 `canonical_url`、`fetched_at`、HTTP ETag／Last-Modified、內容類型和 SHA-256。CSV 等來源以原始位元組計算 `content_hash`。兩個法務部單條文頁以嚴格擷取出的條文正文、來源條號和法規標題計算去重 hash，忽略整頁導覽、頁面時間和動態 HTML；完整原始 HTML 仍存入 `raw_text`，原始位元組 hash 另記在 `check_result.raw_bytes_sha256`。擷取失敗時回退至原始位元組 hash。設定檔可提供已核對的法規標題與條號；只在原文出現明確「公布日期／發布日期」時填 `published_at`，只有 HTTP Last-Modified 或原文明確修正／更新日期時填 `source_updated_at`。不把抓取時間偽裝成公布時間。
+- HTTP 304 不新增資料。每個 `source_id + canonical_url` 只保留一筆 `is_current=true` 的最新原始資料；相同條文正文 hash 沿用同一列並更新原始 HTML 與抓取資訊，新條文正文才建立 current 版本。Collector 隨後呼叫僅限 `service_role` 的 retention RPC，移除未發布且未被正式文章引用的舊原始列，將候選與待辦快照寫進 `review_events`；被已發布文章引用的來源原文則保留。兩個 RPC 均以資料庫鎖保護。
 - 金鑰只由 Worker secrets 讀取，不寫入程式碼或回傳給瀏覽器。原始內容不輸出到 Worker logs。
 
 ## 限制
