@@ -101,6 +101,14 @@ test("Worker searches text variants, loads verified metadata and emits a dated c
   assert.match((await articleResponse.json()).answer, /施行日期 2016-01-01/);
 });
 
+test("exact article lookup accepts official titles with an article suffix", () => {
+  const title = "勞動基準法第30條";
+  const item = { ...hoursItem, title, source: { ...hoursItem.source, documentTitle: title, citationLocator: "第30條第1項" } };
+  const result = answerQuestion("勞動基準法第30條何時施行？", [item]);
+  assert.equal(result.status, "answered");
+  assert.match(result.answer, /2016-01-01/);
+});
+
 test("a bill can be through third reading with no promulgation", () => {
   const bill = { ...hoursItem, id: "test-bill", title: "測試勞動條件修正案", recordType: "bill",
     billStage: "third_reading_passed", legalEffect: "not_promulgated",

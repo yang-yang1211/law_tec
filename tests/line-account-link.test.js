@@ -44,9 +44,9 @@ function startAndGetNonce(webUserId) {
 
 test.beforeEach(() => store.reset());
 
-test("成功連結：有效 nonce 建立對應，狀態變為已連結", () => {
+test("成功連結：有效 nonce 建立對應，狀態變為已連結", async () => {
   const nonce = startAndGetNonce("web-user-1");
-  const res = send([linkEvent({ nonce })]);
+  const res = await send([linkEvent({ nonce })]);
   assert.equal(res.status, 200);
   assert.equal(res.body.results[0].ok, true);
   assert.equal(accountLink.getLinkStatus("web-user-1").linked, true);
@@ -54,66 +54,66 @@ test("成功連結：有效 nonce 建立對應，狀態變為已連結", () => {
   assert.equal("lineUserId" in accountLink.getLinkStatus("web-user-1"), false); // 前端看不到 LINE ID
 });
 
-test("解除連結：狀態回到未連結，查不到 LINE user ID", () => {
-  send([linkEvent({ nonce: startAndGetNonce("web-user-1") })]);
+test("解除連結：狀態回到未連結，查不到 LINE user ID", async () => {
+  await send([linkEvent({ nonce: startAndGetNonce("web-user-1") })]);
   assert.deepEqual(accountLink.unlink("web-user-1"), { ok: true, wasLinked: true });
   assert.equal(accountLink.getLinkStatus("web-user-1").linked, false);
   assert.equal(accountLink.getLineUserId("web-user-1"), null);
 });
 
-test("無效 nonce：不建立任何對應", () => {
-  const res = send([linkEvent({ nonce: "not-a-real-nonce" })]);
+test("無效 nonce：不建立任何對應", async () => {
+  const res = await send([linkEvent({ nonce: "not-a-real-nonce" })]);
   assert.equal(res.body.results[0].reason, "invalid_nonce");
   assert.equal(store.links.size, 0);
 });
 
-test("nonce 只能用一次：第二次使用被拒，原對應不變", () => {
+test("nonce 只能用一次：第二次使用被拒，原對應不變", async () => {
   const nonce = startAndGetNonce("web-user-1");
-  send([linkEvent({ nonce, id: "evt-1" })]);
-  const res = send([linkEvent({ nonce, id: "evt-2", userId: "U-attacker" })]);
+  await send([linkEvent({ nonce, id: "evt-1" })]);
+  const res = await send([linkEvent({ nonce, id: "evt-2", userId: "U-attacker" })]);
   assert.equal(res.body.results[0].reason, "invalid_nonce");
   assert.equal(accountLink.getLineUserId("web-user-1"), "U-test-1");
 });
 
-test("nonce 過期：超過 10 分鐘被拒", () => {
+test("nonce 過期：超過 10 分鐘被拒", async () => {
   const nonce = startAndGetNonce("web-user-1");
-  const res = send([linkEvent({ nonce })], { now: NOW + accountLink.NONCE_TTL_MS + 1 });
+  const res = await send([linkEvent({ nonce })], { now: NOW + accountLink.NONCE_TTL_MS + 1 });
   assert.equal(res.body.results[0].reason, "invalid_nonce");
   assert.equal(store.links.size, 0);
 });
 
-test("LINE 回傳 result=failed：不建立對應", () => {
-  const res = send([linkEvent({ nonce: startAndGetNonce("web-user-1"), result: "failed" })]);
+test("LINE 回傳 result=failed：不建立對應", async () => {
+  const res = await send([linkEvent({ nonce: startAndGetNonce("web-user-1"), result: "failed" })]);
   assert.equal(res.body.results[0].reason, "link_failed");
   assert.equal(store.links.size, 0);
 });
 
-test("錯誤簽章：401，不處理事件，nonce 仍可正常使用", () => {
+test("錯誤簽章：401，不處理事件，nonce 仍可正常使用", async () => {
   const nonce = startAndGetNonce("web-user-1");
-  assert.equal(send([linkEvent({ nonce })], { secret: "wrong-secret" }).status, 401);
-  assert.equal(send([linkEvent({ nonce })], { signature: "" }).status, 401);
+  assert.equal((await send([linkEvent({ nonce })], { secret: "wrong-secret" })).status, 401);
+  assert.equal((await send([linkEvent({ nonce })], { signature: "" })).status, 401);
   assert.equal(store.links.size, 0);
   assert.equal(store.processedEvents.size, 0);
-  assert.equal(send([linkEvent({ nonce })]).body.results[0].ok, true);
+  assert.equal((await send([linkEvent({ nonce })])).body.results[0].ok, true);
 });
 
-test("簽章必須對原始 body：內容被改過就失敗", () => {
+test("簽章必須對原始 body：內容被改過就失敗", async () => {
   const raw = Buffer.from('{"events":[]}');
   assert.equal(verifySignature(raw, sign(raw), SECRET), true);
   assert.equal(verifySignature(Buffer.from('{"events": []}'), sign(raw), SECRET), false);
 });
 
-test("重送事件：同一 webhookEventId 只處理一次，解除後重送不會重新連結", () => {
+test("重送事件：同一 webhookEventId 只處理一次，解除後重送不會重新連結", async () => {
   const event = linkEvent({ nonce: startAndGetNonce("web-user-1"), id: "evt-dup" });
-  send([event]);
+  await send([event]);
   accountLink.unlink("web-user-1");
-  const res = send([{ ...event, deliveryContext: { isRedelivery: true } }]);
+  const res = await send([{ ...event, deliveryContext: { isRedelivery: true } }]);
   assert.equal(res.body.results[0].skipped, "duplicate");
   assert.equal(accountLink.getLinkStatus("web-user-1").linked, false);
 });
 
-test("LINE 後台 Verify（空事件）回 200", () => {
-  assert.equal(send([]).status, 200);
+test("LINE 後台 Verify（空事件）回 200", async () => {
+  assert.equal((await send([])).status, 200);
 });
 
 test("模擬模式取得 linkToken 不會呼叫網路", async () => {

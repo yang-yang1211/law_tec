@@ -4,6 +4,8 @@
 //
 // 路由：
 //   POST /line/webhook              LINE Webhook（需原始 body 驗簽）
+//   GET  /line/link?linkToken=...   網站連結頁（使用者從 LINE 點進來）
+//   POST /line/link                 送出登入表單 → 302 導向 LINE accountLink
 //   POST /api/line/link/start       { webUserId, linkToken } → { redirectUrl }
 //   GET  /api/line/link/status?webUserId=...
 //   POST /api/line/unlink           { webUserId }
@@ -62,6 +64,34 @@ function sendJson(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+function sendHtml(res, status, html) {
+  res.writeHead(status, { "Content-Type": "text/html; charset=utf-8" });
+  res.end(html);
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+}
+
+function linkPageHtml(linkToken) {
+  const body = linkToken
+    ? `<p class="mock">測試流程：網站登入驗證尚未接上。請勿輸入真實帳號資料；本頁只使用測試帳號 ID。</p>
+      <form method="post" action="/line/link">
+        <input type="hidden" name="linkToken" value="${escapeHtml(linkToken)}">
+        <label>測試網站帳號 ID<input name="webUserId" value="demo-web-user" required></label>
+        <button type="submit">以測試帳號連結 LINE</button>
+      </form>`
+    : `<p>連結網址不完整，請回到 LINE 重新輸入「連結」。</p>`;
+  return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>連結 LINE 帳號</title>
+<style>body{margin:0;padding:24px 16px;font-family:"Noto Sans TC",system-ui,sans-serif;background:#f6f8f5;color:#1c2923}
+main{max-width:420px;margin:auto;background:#fff;border:1px solid #e5ebe6;border-radius:16px;padding:20px}
+h1{font-size:20px;margin:0 0 12px}.mock{background:#fff4dc;color:#8a5a00;padding:6px 10px;border-radius:8px;font-size:13px}
+label{display:grid;gap:6px;margin:16px 0;font-size:14px}input{font:inherit;padding:10px;border:1px solid #cfd8d2;border-radius:10px}
+button{width:100%;font:inherit;padding:12px;border:0;border-radius:10px;background:#246b4b;color:#fff}</style></head>
+<body><main><h1>連結 LINE 帳號</h1>${body}</main></body></html>`;
+}
+
 function parseJson(raw) {
   try {
     return JSON.parse(raw.toString("utf8") || "{}");
@@ -81,8 +111,19 @@ function createServer({ env = process.env } = {}) {
 
       if (req.method === "POST" && url.pathname === "/line/webhook") {
         const rawBody = await readRawBody(req);
-        const result = webhook.handleWebhook({ rawBody, signature: req.headers["x-line-signature"], env });
+        const result = await webhook.handleWebhook({ rawBody, signature: req.headers["x-line-signature"], env });
         return sendJson(res, result.status, result.body);
+      }
+
+      // 網站連結頁：使用者從 LINE 點連結進來 → 登入（目前為模擬）→ 導向 LINE 完成連結
+      if (req.method === "GET" && url.pathname === "/line/link") {
+        return sendHtml(res, 200, linkPageHtml(url.searchParams.get("linkToken") || ""));
+      }
+      if (req.method === "POST" && url.pathname === "/line/link") {
+        const form = new URLSearchParams((await readRawBody(req)).toString("utf8"));
+        const { redirectUrl } = accountLink.startLink(form.get("webUserId"), form.get("linkToken"));
+        res.writeHead(302, { Location: redirectUrl });
+        return res.end();
       }
 
       if (req.method === "GET" && url.pathname === "/api/line/link/status") {

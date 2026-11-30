@@ -44,7 +44,7 @@
       <label class="searchbox"><svg><use href="#i-search"/></svg><input id="search-input" type="search" placeholder="搜尋法案、議題或關鍵字" aria-label="搜尋法訊"></label>
       <div class="top-actions">
         <button class="icon-button" type="button" aria-label="查看通知" data-view="notifications"><svg><use href="#i-bell"/></svg><span class="unread"></span></button>
-        <button class="profile-button" type="button" data-view="settings"><span class="avatar">林</span><span class="profile-copy">我的法訊<span>租屋族・學生</span></span></button>
+        <button class="profile-button" type="button" data-view="settings"><span class="avatar" id="profile-avatar">我</span><span class="profile-copy"><strong id="profile-display-name" style="display:block;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">我的法訊</strong><span>個人設定</span></span></button>
       </div>
     </header>
     <div class="layout">
@@ -97,19 +97,51 @@
         </section>
         <section class="view" id="view-settings">
           <div class="page-heading"><div class="eyebrow"><svg style="width:13px;height:13px"><use href="#i-check"/></svg>個人化設定</div><h1>我的法訊</h1><p>調整你關心的身分與主題，讓首頁推薦更貼近你的需要。</p></div>
-          <section class="section-card" id="account-settings"><h2>登入與正式資料</h2><p id="account-status" style="margin:5px 0 12px">目前使用原型示意資料。</p><form id="account-form" style="display:grid;gap:8px;max-width:420px"><label style="display:grid;gap:4px;font-size:10px;color:#647168">Email<input id="account-email" type="email" autocomplete="email" required style="height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px"></label><label style="display:grid;gap:4px;font-size:10px;color:#647168">密碼<input id="account-password" type="password" autocomplete="current-password" minlength="8" required style="height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px"></label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="solid-button" id="account-sign-in" type="submit" style="width:auto;padding:0 14px">登入</button><button class="outline-button" id="account-sign-up" type="button" style="width:auto;padding:0 14px">建立帳號</button><button class="outline-button" id="account-sign-out" type="button" hidden style="width:auto;padding:0 14px">登出</button></div></form></section>
+          <section class="section-card" id="account-settings">
+            <h2>登入與正式資料</h2>
+            <p id="account-status" style="margin:5px 0 12px">目前使用原型示意資料。</p>
+            <form id="account-form" style="display:grid;gap:8px;max-width:420px">
+              <label style="display:grid;gap:4px;font-size:10px;color:#647168">Email<input id="account-email" type="email" autocomplete="email" required style="height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px"></label>
+              <label style="display:grid;gap:4px;font-size:10px;color:#647168">密碼<input id="account-password" type="password" autocomplete="current-password" minlength="8" required style="height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px"></label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="solid-button" id="account-sign-in" type="submit" style="width:auto;padding:0 14px">登入</button>
+                <button class="outline-button" id="account-sign-up" type="button" style="width:auto;padding:0 14px">建立帳號</button>
+                <button class="outline-button" id="account-sign-out" type="button" hidden style="width:auto;padding:0 14px">登出</button>
+              </div>
+            </form>
+            <div id="account-otp-panel" hidden style="display:none;gap:8px;max-width:420px;margin-top:12px">
+              <p style="margin:0;color:#647168;font-size:12px">輸入 Supabase 寄到你信箱的 6 位數驗證碼。</p>
+              <label for="account-otp" style="display:grid;gap:4px;font-size:10px;color:#647168">Email 驗證碼
+                <input id="account-otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-label="6 位數 Email 驗證碼" style="height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;letter-spacing:.2em">
+              </label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="solid-button" id="account-verify-otp" type="button" style="width:auto;padding:0 14px">驗證並登入</button>
+                <button class="outline-button" id="account-resend-otp" type="button" style="width:auto;padding:0 14px">重新寄送驗證碼</button>
+              </div>
+            </div>
+          </section>
+          <section class="section-card" id="profile-details" hidden>
+            <h2>個人資料</h2>
+            <form id="profile-name-form" style="display:grid;gap:8px;max-width:420px;margin-top:10px">
+              <label for="profile-name" style="display:grid;gap:4px;font-size:11px;color:#647168">名字
+                <input id="profile-name" name="name" type="text" autocomplete="name" maxlength="60" style="height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px">
+              </label>
+              <button class="solid-button" id="profile-name-save" type="submit" style="width:fit-content;padding:0 14px">儲存名字</button>
+              <p id="profile-name-status" role="status"></p>
+            </form>
+          </section>
           <section class="section-card"><div class="section-toolbar"><h2>我的身分與關注</h2><button class="outline-button" style="width:auto;padding:0 12px" data-open-interests>編輯標籤</button></div><div class="identity-row" id="settings-tags" style="margin:5px 0 0"></div></section>
-          <section class="section-card"><h2>LINE 官方帳號通知</h2><p style="margin:5px 0 10px">連結後可將符合你關注標籤的重要更新傳到 LINE。此按鈕目前為互動示意，尚未連接 LINE API。</p><div class="switch-row"><span id="line-status-text">尚未連結 LINE 帳號</span><button class="outline-button" style="width:auto;padding:0 12px" id="connect-line">連結 LINE（示意）</button></div><div class="switch-row"><span>重要法案狀態更新</span><input type="checkbox" class="switch" checked aria-label="重要法案狀態更新通知"></div><div class="switch-row"><span>相關會議與議程提醒</span><input type="checkbox" class="switch" checked aria-label="相關會議提醒"></div><div class="switch-row"><span>每週法訊摘要</span><input type="checkbox" class="switch" aria-label="每週法訊摘要"></div></section>
+          <section class="section-card"><h2>LINE 官方帳號通知</h2><p style="margin:5px 0 10px">LINE API 已在測試環境完成驗證；目前尚未接上正式網站帳號，無法從這裡綁定帳號或收到推播。以下通知設定暫不開放。</p><div class="switch-row"><span id="line-status-text">正式網站連結尚未開放</span><button class="outline-button" style="width:auto;padding:0 12px" id="connect-line" type="button" disabled>正式連結尚未開放</button></div><div class="switch-row"><span>重要法案狀態更新</span><input type="checkbox" class="switch" disabled aria-label="重要法案狀態更新通知，尚未開放"></div><div class="switch-row"><span>相關會議與議程提醒</span><input type="checkbox" class="switch" disabled aria-label="相關會議提醒，尚未開放"></div><div class="switch-row"><span>每週法訊摘要</span><input type="checkbox" class="switch" disabled aria-label="每週法訊摘要，尚未開放"></div></section>
           <section class="section-card"><h2>推薦會參考哪些訊號？</h2><div class="settings-grid" style="margin-top:11px"><div class="setting-tile"><strong>我的身分與關注標籤</strong><span>你主動選擇要追蹤的生活情境與議題。</span></div><div class="setting-tile"><strong>消息的時間與進度</strong><span>新近更新、會議日期與議題狀態。</span></div><div class="setting-tile"><strong>我收藏與回饋的內容</strong><span>幫助調整排序，也能隨時管理收藏。</span></div><div class="setting-tile"><strong>清楚說明推薦原因</strong><span>每則推薦都展示與你相關的原因。</span></div></div></section>
         </section>
         <section class="view" id="view-notifications">
           <div class="page-heading"><div class="eyebrow"><svg style="width:13px;height:13px"><use href="#i-bell"/></svg>通知中心</div><h1>你的法訊提醒</h1><p>重要更新會依你設定的關注標籤整理。</p></div><div class="section-card"><h2>最近通知</h2><div class="agenda-list"><article class="agenda-line"><span class="source-avatar"><svg><use href="#i-sparkles"/></svg></span><div><h3>有一則租屋相關法訊值得查看</h3><p>依你關注的「租屋權益」標籤整理｜示意通知</p><span class="status-label">原型訊息</span></div></article><article class="agenda-line"><span class="source-avatar"><svg><use href="#i-calendar"/></svg></span><div><h3>本週有與學生打工相關的議程更新</h3><p>會議與法案資訊待官方資料串接｜示意通知</p><span class="status-label">原型訊息</span></div></article></div></div><button class="outline-button" data-view="settings">管理通知偏好</button></section>
       </main>
       <aside class="rail" aria-label="法訊個人化資訊">
-        <section class="rail-card"><h2 class="rail-title"><span class="rail-icon"><svg><use href="#i-message"/></svg></span>LINE 個人通知</h2><div class="line-connected" id="rail-line-status"><span class="status-dot"></span>準備連結你的 LINE</div><p class="rail-copy">關注的重要法案進度與議事更新，可以直接傳到 LINE。</p><div class="notify-chips" id="rail-notify-chips"><span class="notify-chip">租屋權益</span><span class="notify-chip">學生打工</span></div><button class="outline-button" id="rail-line-button">連結 LINE 官方帳號</button></section>
+        <section class="rail-card"><h2 class="rail-title"><span class="rail-icon"><svg><use href="#i-message"/></svg></span>LINE 個人通知</h2><div class="line-connected" id="rail-line-status"><span class="status-dot"></span>正式網站連結尚未開放</div><p class="rail-copy">LINE API 目前僅在測試環境驗證，正式網站帳號連結與推播尚未開放。</p><div class="notify-chips" id="rail-notify-chips"><span class="notify-chip">租屋權益</span><span class="notify-chip">學生打工</span></div><button class="outline-button" id="rail-line-button" type="button" disabled>正式連結尚未開放</button></section>
         <section class="rail-card"><h2 class="rail-title"><span class="rail-icon"><svg><use href="#i-calendar"/></svg></span>近期會議情報</h2><div class="agenda-item"><span class="agenda-dot"></span><div class="agenda-name">住宅與租賃議題<span class="agenda-date">11/18・委員會（示意）</span></div></div><div class="agenda-item"><span class="agenda-dot"></span><div class="agenda-name">勞動權益議題<span class="agenda-date">11/20・委員會（示意）</span></div></div><div class="rail-divider"></div><button class="text-action" data-view="legislature">查看全部會議情報　→</button></section>
         <section class="rail-card"><h2 class="rail-title"><span class="rail-icon"><svg><use href="#i-sparkles"/></svg></span>這些內容為什麼出現？</h2><div class="reason-list"><div class="reason-item"><svg><use href="#i-check"/></svg><span>符合你選擇的身分與關注議題</span></div><div class="reason-item"><svg><use href="#i-clock"/></svg><span>留意消息更新時間與議事進度</span></div><div class="reason-item"><svg><use href="#i-bookmark"/></svg><span>參考收藏和明確回饋調整排序</span></div></div></section>
-        <p class="fine-print">本頁為功能原型。會議、法案、通知與 LINE 連結狀態皆為示意。</p>
+        <p class="fine-print">本頁為功能原型。會議、法案與通知為示意；LINE API 僅完成測試環境驗證，正式網站尚未開放連結。</p>
       </aside>
     </div>
     <nav class="mobile-bottom" aria-label="手機版導覽"><button class="active" data-view="home"><svg><use href="#i-home"/></svg>首頁</button><button data-view="legislature"><svg><use href="#i-landmark"/></svg>議事</button><button data-view="chat"><svg><use href="#i-message"/></svg>問法訊</button><button data-view="saved"><svg><use href="#i-bookmark"/></svg>收藏</button><button data-view="settings"><svg><use href="#i-check"/></svg>我的</button></nav>
@@ -129,7 +161,7 @@
     const saved=new Set(JSON.parse(localStorage.getItem("lawradar-saved")||"[]"));
     const defaults={identity:["租屋族","學生"],topics:["租屋權益","學生打工","消費者保護"]};
     let interests=JSON.parse(localStorage.getItem("lawradar-interests")||"null")||defaults;
-    let activeFeed="for-you",refresh=0,lineConnected=localStorage.getItem("lawradar-line")==="yes",detailStory=null,toastTimer;
+    let activeFeed="for-you",refresh=0,detailStory=null,toastTimer;
     const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
     const icon=(name)=>`<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
     function esc(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -212,10 +244,9 @@
       renderStories(items.map(item=>({item,reasons:[]})),target);
     }
     function updateInterests(){const all=[...interests.identity,...interests.topics];$("#identity-row").innerHTML=all.map(t=>`<span class="pill">${esc(t)}</span>`).join("")+`<button class="pill add" data-open-interests><span>＋</span> 編輯關注</button>`;$("#settings-tags").innerHTML=all.map(t=>`<span class="pill">${esc(t)}</span>`).join("");$("#sidebar-topics").innerHTML=(interests.topics.length?interests.topics:["尚未選擇議題"]).slice(0,4).map(t=>`<div class="topic-shortcut"><span class="topic-color"></span>${esc(t)}</div>`).join("");$("#rail-notify-chips").innerHTML=(interests.topics.length?interests.topics:["尚未選擇議題"]).slice(0,3).map(t=>`<span class="notify-chip">${esc(t)}</span>`).join("");localStorage.setItem("lawradar-interests",JSON.stringify(interests));renderFeed()}
-    function renderLine(){const status=$("#rail-line-status"),button=$("#rail-line-button"),setting=$("#line-status-text");status.innerHTML=`<span class="status-dot" style="${lineConnected?"background:#5da66e":"background:#d8a85b"}"></span>${lineConnected?"LINE 官方帳號已連結（示意）":"準備連結你的 LINE"}`;button.textContent=lineConnected?"管理 LINE 通知偏好":"連結 LINE 官方帳號";setting.textContent=lineConnected?"LINE 官方帳號已連結（示意）":"尚未連結 LINE 帳號";$("#connect-line").textContent=lineConnected?"解除連結（示意）":"連結 LINE（示意）"}
+    function renderLine(){const status=$("#rail-line-status");status.innerHTML='<span class="status-dot" style="background:#d8a85b"></span>正式網站連結尚未開放'}
     function showView(name){const view=$("#view-"+name);if(!view)return;$$(".view").forEach(v=>v.classList.toggle("active",v===view));$$("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===name));if(name==="saved")renderSaved();window.scrollTo({top:0,behavior:"smooth"})}
     function openInterestModal(){const modal=$("#interest-modal");$$(".option-chip",modal).forEach(b=>{const arr=b.closest("[data-group]").dataset.group==="identity"?interests.identity:interests.topics;b.classList.toggle("selected",arr.includes(b.textContent.trim()))});modal.classList.add("open")}
-    function toggleLine(){lineConnected=!lineConnected;localStorage.setItem("lawradar-line",lineConnected?"yes":"no");renderLine();showToast(lineConnected?"已切換為 LINE 已連結示意狀態":"已切換為尚未連結示意狀態")}
     function openDetails(id){
       const item=newsItems.find(s=>s.id===id);
       if(!item)return;
@@ -235,7 +266,6 @@
     $("#mobile-search-input").addEventListener("input",e=>{$("#search-input").value=e.target.value;renderFeed()});
     $("#search-input").addEventListener("input",e=>{$("#mobile-search-input").value=e.target.value});
     $("#search-input").addEventListener("input",()=>{if(!$("#view-home").classList.contains("active"))showView("home");renderFeed()});
-    $("#rail-line-button").addEventListener("click",()=>lineConnected?showView("settings"):toggleLine());$("#connect-line").addEventListener("click",toggleLine);
     $("#detail-save").addEventListener("click",()=>{if(!detailStory)return;const id=detailStory.id;saved.has(id)?saved.delete(id):saved.add(id);updateSavedCount();renderFeed();renderSaved();$("#detail-save").textContent=saved.has(id)?"取消收藏":"收藏這則法訊";showToast(saved.has(id)?"已加入收藏":"已取消收藏")});
     $("#chat-form").addEventListener("submit",e=>{e.preventDefault();sendChat($("#chat-input").value)});
     $$(".modal-backdrop").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("open")}));document.addEventListener("keydown",e=>{if(e.key==="Escape")$$(".modal-backdrop.open").forEach(m=>m.classList.remove("open"))});

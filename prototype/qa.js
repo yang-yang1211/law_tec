@@ -99,7 +99,11 @@ export function answerQuestion(question, items) {
   if (plan.article) {
     const { law, number } = plan.article;
     const locator = new RegExp(`第${number}條(?!之|[-－])`);
-    selected = eligible.filter(({ reference }) => normalize(reference.title) === law && locator.test(normalize(reference.citationLocator)));
+    selected = eligible.filter(({ reference }) => {
+      const title = normalize(reference.title);
+      const matchesDocument = title === law || (title.startsWith(law) && locator.test(title.slice(law.length)));
+      return matchesDocument && locator.test(normalize(reference.citationLocator));
+    });
   } else if (plan.groups.length) {
     const matches = plan.groups.map(({ terms }) => eligible.filter(({ text }) => terms.some((term) => text.includes(term))));
     if (matches.some((group) => group.length === 0)) return refuseQuestion();
