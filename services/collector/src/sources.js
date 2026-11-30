@@ -1,6 +1,6 @@
 // Official source registry for the Law Radar raw collector.
-// A homepage is not a collection endpoint. Every source stays disabled until
-// its exact API/feed/document endpoint, terms, and update frequency are checked.
+// A homepage is not a collection endpoint. Only individually reviewed
+// endpoints with confirmed terms are enabled.
 export const SOURCES = [
   {
     id: "moj_law",
@@ -33,14 +33,35 @@ export const SOURCES = [
     disabledReason: "尚未選定議案資料集及其正式 API／下載端點。",
   },
   {
-    id: "nlma",
-    organization: "內政部國土管理署",
-    catalogUrl: "https://www.nlma.gov.tw/",
-    officialUrl: "https://www.nlma.gov.tw/",
-    allowedHosts: ["nlma.gov.tw", "www.nlma.gov.tw"],
-    endpoint: null,
-    enabled: false,
-    disabledReason: "尚未核定國土管理署租屋／租補資料的正式端點及更新方式。",
+    id: "moi_rental_law",
+    organization: "內政部地政司（政府資料開放平臺）",
+    catalogUrl: "https://data.gov.tw/dataset/178763",
+    officialUrl: "https://data.gov.tw/dataset/178763",
+    allowedHosts: ["opdadm.moi.gov.tw"],
+    endpoint: "https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/E5A38C6D-C598-4CAE-B707-BDE7FB2AE8A9/resource/1D4253B1-2159-42ED-BCED-0CC4705C91CB/download",
+    enabled: true,
+  },
+  {
+    id: "moj_rental_deposit",
+    organization: "法務部全國法規資料庫（內政部主管法規）",
+    catalogUrl: "https://data.gov.tw/dataset/18289",
+    officialUrl: "https://law.moj.gov.tw/LawClass/LawSingle.aspx?flno=7&pcode=D0060125",
+    allowedHosts: ["law.moj.gov.tw"],
+    endpoint: "https://law.moj.gov.tw/LawClass/LawSingle.aspx?flno=7&pcode=D0060125",
+    officialTitle: "租賃住宅市場發展及管理條例第7條",
+    sourceRecordId: "D0060125#7",
+    enabled: true,
+  },
+  {
+    id: "moj_labor_work_hours",
+    organization: "法務部全國法規資料庫（勞動部主管法規）",
+    catalogUrl: "https://data.gov.tw/dataset/18289",
+    officialUrl: "https://law.moj.gov.tw/LawClass/LawSingle.aspx?flno=30&pcode=N0030001",
+    allowedHosts: ["law.moj.gov.tw"],
+    endpoint: "https://law.moj.gov.tw/LawClass/LawSingle.aspx?flno=30&pcode=N0030001",
+    officialTitle: "勞動基準法第30條",
+    sourceRecordId: "N0030001#30",
+    enabled: true,
   },
   {
     id: "moi_pip",

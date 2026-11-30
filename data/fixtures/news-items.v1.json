@@ -39,12 +39,14 @@
       "id": "law-tw-land-act-art-099-deposit-cap",
       "recordType": "regulation",
       "title": "土地法",
-      "summary": "房屋租賃押租金不得超過二個月租金；若已收超過，承租人得以超額部分抵付房租。",
+      "feedTitle": "房屋租賃押金上限為兩個月租金",
+      "summary": "房屋租賃押金不得超過兩個月租金。",
       "topicTags": [
         "租屋權益"
       ],
       "audienceTags": [
-        "租屋族"
+        "租屋族",
+        "學生"
       ],
       "billStage": null,
       "legalEffect": "effective",
@@ -54,18 +56,18 @@
       "updatedAt": null,
       "meetingDate": null,
       "source": {
-        "accessedAt": "2026-11-23T01:49:38+08:00",
         "organization": "法務部全國法規資料庫",
-        "citationLocator": "全法修正日期 2024-08-07（非第99條個別修正日期）；第99條第1、2項",
-        "publishedAt": null,
-        "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0060001",
         "documentTitle": "土地法",
-        "publishedDate": "2024-08-07"
+        "url": "https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=D0060001&flno=99",
+        "publishedAt": null,
+        "publishedDate": "1946-04-29",
+        "accessedAt": "2026-11-30T11:16:12.419Z",
+        "citationLocator": "第99條"
       },
-      "sourceExcerpt": "押租金不得超過兩個月房租；超額部分得抵付房租。",
-      "verificationStatus": "needs_review",
-      "verifiedAt": null,
-      "verifiedBy": null,
+      "sourceExcerpt": "前條擔保之金額，不得超過二個月房屋租金之總額。",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30T11:16:12.419Z",
+      "verifiedBy": "workspace-source-review",
       "notificationLevel": "none"
     },
     {
@@ -198,6 +200,187 @@
       "verificationStatus": "needs_review",
       "verifiedAt": null,
       "verifiedBy": null,
+      "notificationLevel": "none"
+    },
+    {
+      "id": "reg-rent-act-art10",
+      "recordType": "regulation",
+      "title": "租賃住宅市場發展及管理條例",
+      "feedTitle": "房東提前終止租約須依法書面通知",
+      "summary": "房東依法提前終止租約時，須附事證書面通知。",
+      "topicTags": [
+        "租屋權益"
+      ],
+      "audienceTags": [
+        "租屋族",
+        "學生"
+      ],
+      "billStage": null,
+      "legalEffect": "effective",
+      "sourceStatusText": null,
+      "meetingStatus": null,
+      "publishedAt": null,
+      "updatedAt": null,
+      "meetingDate": null,
+      "source": {
+        "organization": "法務部全國法規資料庫",
+        "documentTitle": "租賃住宅市場發展及管理條例",
+        "url": "https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=D0060125&flno=10",
+        "publishedAt": null,
+        "publishedDate": "2023-02-08",
+        "accessedAt": "2026-11-30T11:16:12.419Z",
+        "citationLocator": "第10條",
+        "effectiveDate": "2023-02-08"
+      },
+      "sourceExcerpt": "檢附相關事證，以書面通知承租人",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30T11:16:12.419Z",
+      "verifiedBy": "workspace-source-review",
+      "notificationLevel": "none"
+    },
+    {
+      "id": "reg-rent-act-art11",
+      "recordType": "regulation",
+      "title": "租賃住宅市場發展及管理條例",
+      "feedTitle": "房客依法提前退租須先書面通知",
+      "summary": "房客依法提前終止租約時，須提前三十日書面通知。",
+      "topicTags": [
+        "租屋權益"
+      ],
+      "audienceTags": [
+        "租屋族",
+        "學生"
+      ],
+      "billStage": null,
+      "legalEffect": "effective",
+      "sourceStatusText": null,
+      "meetingStatus": null,
+      "publishedAt": null,
+      "updatedAt": null,
+      "meetingDate": null,
+      "source": {
+        "organization": "法務部全國法規資料庫",
+        "documentTitle": "租賃住宅市場發展及管理條例",
+        "url": "https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=D0060125&flno=11",
+        "publishedAt": null,
+        "publishedDate": "2023-02-08",
+        "accessedAt": "2026-11-30T11:16:12.419Z",
+        "citationLocator": "第11條",
+        "effectiveDate": "2023-02-08"
+      },
+      "sourceExcerpt": "應於終止前三十日，檢附相關事證，以書面通知出租人。",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30T11:16:12.419Z",
+      "verifiedBy": "workspace-source-review",
+      "notificationLevel": "none"
+    },
+    {
+      "id": "law-tw-civil-code-art-429-repairs",
+      "recordType": "regulation",
+      "title": "民法",
+      "feedTitle": "租屋修繕原則由房東負擔",
+      "summary": "除契約或習慣另有規定，租賃物由房東負責修繕。",
+      "topicTags": [
+        "租屋權益"
+      ],
+      "audienceTags": [
+        "租屋族",
+        "學生"
+      ],
+      "billStage": null,
+      "legalEffect": "effective",
+      "sourceStatusText": null,
+      "meetingStatus": null,
+      "publishedAt": null,
+      "updatedAt": null,
+      "meetingDate": null,
+      "source": {
+        "organization": "法務部全國法規資料庫",
+        "documentTitle": "民法",
+        "url": "https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=B0000001&flno=429",
+        "publishedAt": null,
+        "publishedDate": null,
+        "accessedAt": "2026-11-30T11:16:12.419Z",
+        "citationLocator": "第429條"
+      },
+      "sourceExcerpt": "租賃物之修繕，除契約另有訂定或另有習慣外，由出租人負擔。",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30T11:16:12.419Z",
+      "verifiedBy": "workspace-source-review",
+      "notificationLevel": "none"
+    },
+    {
+      "id": "law-tw-labor-standards-art-30",
+      "recordType": "regulation",
+      "title": "勞動基準法",
+      "feedTitle": "正常工時每日八小時每週四十小時",
+      "summary": "正常工時每日上限八小時，每週上限四十小時。",
+      "topicTags": [
+        "學生打工",
+        "勞動保障"
+      ],
+      "audienceTags": [
+        "學生",
+        "勞工"
+      ],
+      "billStage": null,
+      "legalEffect": "effective",
+      "sourceStatusText": null,
+      "meetingStatus": null,
+      "publishedAt": null,
+      "updatedAt": null,
+      "meetingDate": null,
+      "source": {
+        "organization": "法務部全國法規資料庫",
+        "documentTitle": "勞動基準法",
+        "url": "https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=N0030001&flno=30",
+        "publishedAt": null,
+        "publishedDate": "2015-06-03",
+        "accessedAt": "2026-11-30T11:16:12.419Z",
+        "citationLocator": "第30條",
+        "effectiveDate": "2016-01-01"
+      },
+      "sourceExcerpt": "勞工正常工作時間，每日不得超過八小時，每週不得超過四十小時。",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30T11:16:12.419Z",
+      "verifiedBy": "workspace-source-review",
+      "notificationLevel": "none"
+    },
+    {
+      "id": "law-tw-labor-standards-art-36",
+      "recordType": "regulation",
+      "title": "勞動基準法",
+      "feedTitle": "每七日原則含一日例假與一日休息日",
+      "summary": "勞工每七日原則有一日例假、一日休息日。",
+      "topicTags": [
+        "學生打工",
+        "勞動保障"
+      ],
+      "audienceTags": [
+        "學生",
+        "勞工"
+      ],
+      "billStage": null,
+      "legalEffect": "effective",
+      "sourceStatusText": null,
+      "meetingStatus": null,
+      "publishedAt": null,
+      "updatedAt": null,
+      "meetingDate": null,
+      "source": {
+        "organization": "法務部全國法規資料庫",
+        "documentTitle": "勞動基準法",
+        "url": "https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=N0030001&flno=36",
+        "publishedAt": null,
+        "publishedDate": "2018-01-31",
+        "accessedAt": "2026-11-30T11:16:12.419Z",
+        "citationLocator": "第36條",
+        "effectiveDate": "2018-03-01"
+      },
+      "sourceExcerpt": "勞工每七日中應有二日之休息，其中一日為例假，一日為休息日。",
+      "verificationStatus": "verified",
+      "verifiedAt": "2026-11-30T11:16:12.419Z",
+      "verifiedBy": "workspace-source-review",
       "notificationLevel": "none"
     }
   ]

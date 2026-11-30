@@ -18,7 +18,7 @@ const CONFIG = {
 };
 
 const TOPIC_TAGS = new Set(["租屋權益", "學生打工", "勞動保障"]);
-const AUDIENCE_TAGS = new Set(["租屋族", "學生"]);
+const AUDIENCE_TAGS = new Set(["租屋族", "學生", "勞工"]);
 const RECORD_TYPES = new Set(["bill", "meeting", "regulation", "official_notice"]);
 const BILL_STAGES = new Set([
   "proposed", "first_reading", "committee_review", "party_negotiation",
@@ -94,9 +94,9 @@ async function listOpenTasks() {
   console.log(`待複核 ${tasks.length} 筆（最多列出 100 筆）：\n`);
   for (const task of tasks) {
     const [rawRows, candidateRows] = await Promise.all([
-      supabaseSelect("raw_documents", { select: "official_title,source_id,source_url,published_at,published_date,fetched_at", id: `eq.${task.raw_document_id}`, limit: "1" }),
+      supabaseSelect("raw_documents", { select: "official_title,source_id,source_url,published_at,published_date,fetched_at,is_current", id: `eq.${task.raw_document_id}`, limit: "1" }),
       task.candidate_id
-        ? supabaseSelect("news_candidates", { select: "candidate_status,suggested_record_type,suggested_topic_tags,suggested_audience_tags,summary_draft,confidence,review_reason", id: `eq.${task.candidate_id}`, limit: "1" })
+        ? supabaseSelect("news_candidates", { select: "candidate_status,suggested_record_type,suggested_topic_tags,suggested_audience_tags,summary_draft,headline_draft,confidence,review_reason", id: `eq.${task.candidate_id}`, limit: "1" })
         : Promise.resolve([]),
     ]);
     const raw = rawRows[0] || {};
@@ -107,6 +107,7 @@ async function listOpenTasks() {
     console.log(`網址：${raw.source_url || "未提供"}`);
     console.log(`原因：${task.reason}`);
     if (candidate.summary_draft) console.log(`摘要草稿：${candidate.summary_draft}（信心 ${candidate.confidence ?? "未提供"}）`);
+    if (candidate.headline_draft) console.log(`短標題草稿：${candidate.headline_draft}`);
     console.log("");
   }
 }
@@ -120,12 +121,13 @@ async function showCandidate(candidateId) {
   const candidate = candidates[0];
   if (!candidate) throw new Error(`找不到候選資料：${candidateId}`);
   const rawRows = await supabaseSelect("raw_documents", {
-    select: "id,source_id,source_url,canonical_url,source_record_id,official_title,published_at,published_date,source_updated_at,fetched_at,content_type,raw_text,raw_storage_path,content_hash,processing_status,check_result",
+    select: "id,source_id,source_url,canonical_url,source_record_id,official_title,published_at,published_date,source_updated_at,fetched_at,content_type,raw_text,raw_storage_path,content_hash,processing_status,check_result,is_current",
     id: `eq.${candidate.raw_document_id}`,
     limit: "1",
   });
   const raw = rawRows[0];
   if (!raw) throw new Error("找不到候選所屬的原始文件");
+  if (raw.is_current === false) throw new Error("這筆原始資料已被較新版本取代，不能發布；請先核對 current 版本");
   const sourceRows = await supabaseSelect("source_registry", {
     select: "source_id,organization,source_tier,allowed_hosts",
     source_id: `eq.${raw.source_id}`,
@@ -196,7 +198,8 @@ async function publishCandidate(options) {
 }
 
 async function publishReviewedCandidate({ candidateId, reviewer, newsItem, chunks, note }) {
-  const rows = await supabaseRequest("rpc/publish_reviewed_candidate", {
+  const rpc = newsItem.feedTitle ? "publish_reviewed_candidate_with_headline" : "publish_reviewed_candidate";
+  const rows = await supabaseRequest(`rpc/${rpc}`, {
     method: "POST",
     body: {
       candidate_id: candidateId,
@@ -216,6 +219,9 @@ function validateNewsItem(item, raw, registry) {
   if (!RECORD_TYPES.has(item.recordType)) throw new Error("recordType 不在資料契約允許清單");
   if (typeof item.title !== "string" || !item.title.trim()) throw new Error("正式標題必填");
   if (raw.official_title && item.title !== raw.official_title) throw new Error("title 必須和原始資料的 official_title 完全一致");
+  if (item.feedTitle != null && (typeof item.feedTitle !== "string" || !/^.{8,28}$/u.test(item.feedTitle.trim()))) {
+    throw new Error("feedTitle 必須是 8–28 個 Unicode 字元");
+  }
   if (typeof item.summary !== "string" || Array.from(item.summary.trim()).length < 1 || Array.from(item.summary.trim()).length > 30) {
     throw new Error("summary 必須是 1–30 個 Unicode 字元");
   }
@@ -239,6 +245,10 @@ function validateNewsItem(item, raw, registry) {
   if (!isValidDateTime(source.accessedAt)) throw new Error("source.accessedAt 必須填寫實際核對來源的 ISO 時間");
   if (!dateTimeMatches(source.publishedAt, raw.published_at)) throw new Error("source.publishedAt 必須與原始來源公布時間一致；未知時填 null");
   if (source.publishedDate !== (raw.published_date || null)) throw new Error("source.publishedDate 必須與原始來源公布日期一致；未知時填 null");
+  if (source.effectiveDate != null && (typeof source.effectiveDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(source.effectiveDate)
+    || !Number.isFinite(Date.parse(source.effectiveDate)) || new Date(source.effectiveDate).toISOString().slice(0, 10) !== source.effectiveDate)) {
+    throw new Error("source.effectiveDate 必須是 YYYY-MM-DD 或 null");
+  }
   if (!dateTimeMatches(item.publishedAt, raw.published_at)) throw new Error("publishedAt 必須與原始來源公布時間一致；未知時填 null");
   if (!dateTimeMatches(item.updatedAt, raw.source_updated_at)) throw new Error("updatedAt 必須與原始來源更新時間一致；未知時填 null");
 
@@ -293,6 +303,7 @@ function toRpcNewsItem(item) {
     id: item.id.trim(),
     recordType: item.recordType,
     title: item.title.trim(),
+    ...(item.feedTitle ? { feedTitle: item.feedTitle.trim() } : {}),
     summary: item.summary.trim(),
     topicTags: item.topicTags,
     audienceTags: item.audienceTags,

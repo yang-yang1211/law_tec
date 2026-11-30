@@ -13,7 +13,7 @@
 
 ## 排序
 
-`src/ranking.js` 照 `docs/ranking-rules.md` 計分：議題 +40、身分 +30、近 7 日 +20、8–30 日 +10，已核對的重要資料 +10；同分依有效日期和 `id` 排序，前五則套用主題分散。尚未設定偏好時，預設議題為「租屋權益、學生打工、消費者保護」，身分為「租屋族、學生」。Feed API 執行排名的時間是首頁呼叫 `/feed` 時，不是爬蟲抓取時。
+`src/ranking.js` 照 `docs/ranking-rules.md` 計分：議題 +40、身分 +30、近 7 日 +20、8–30 日 +10，已核對的重要資料 +10；同分依有效日期和 `id` 排序，前五則套用主題分散。受控身分標籤為「租屋族、學生、勞工」；尚未設定偏好時，預設議題為「租屋權益、學生打工、消費者保護」，身分為「租屋族、學生」。Feed API 執行排名的時間是首頁呼叫 `/feed` 時，不是爬蟲抓取時。
 
 ## 本機開發與部署
 
@@ -36,6 +36,6 @@ npx wrangler secret put ALLOWED_ORIGINS --config services/feed-api/wrangler.json
 
 `ALLOWED_ORIGINS` 是逗號分隔的網站完整來源，例如 `https://law-tec.yang20041211.workers.dev`。`SUPABASE_ANON_KEY` 可填 Dashboard 的 publishable key（`sb_publishable_...`）或舊版 anon key。部署前必須先套用 `supabase/migrations/`、啟用 Supabase Auth，並為前端配置 project URL、publishable key 和此 API 的 URL。不要把 Secret/service-role key 放入這個 Worker、前端或 Git。
 
-## 限制
+## 目前狀態與限制
 
-目前網站原型尚未接登入和此 API；沒有有效 access token 時，`/feed` 會拒絕要求。此 Worker 尚未部署，沒有連線到 Supabase，也不會發送 LINE、瀏覽器或 Email 推播。
+此 Worker 已部署並連線 Supabase；網站原型可透過 Supabase Auth 登入後呼叫 Feed。沒有有效 access token 時，`/feed` 會拒絕要求。正式資料庫目前沒有已核對的 `news_items`，所以 Feed 回傳空清單。此 Worker 不發送 LINE、瀏覽器或 Email 推播；LINE 串接另有尚未部署的 mock 範例，並未接到這個 Worker。

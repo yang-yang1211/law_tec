@@ -4,7 +4,7 @@
 
 ## 目前來源狀態
 
-`src/sources.js` 登錄了法務部、行政院公報、立法院開放資料、國土管理署、不動產資訊平台、勞動部和財政部。**目前全部停用**：只有官方目錄或首頁，尚未逐一確認可排程讀取的 API／RSS／文件端點、使用條款和更新頻率。Cron 因此只會記錄 `skipped`，不會抓取網站。確認並審核某來源後，才在來源登錄檔補上精確端點及 allowedHosts，並啟用它；不可把任意使用者網址當成抓取目標。
+`src/sources.js` 登錄了法務部、行政院公報、立法院開放資料、內政部、勞動部和財政部。目前啟用三個精確端點：內政部租賃法令彙編 CSV 索引、法務部全國法規資料庫的租賃住宅市場發展及管理條例第 7 條、勞動基準法第 30 條。兩個法規頁面使用全國法規資料庫單條文網址；法務部網站採政府資料開放授權條款第 1 版，使用時需標示來源。其他來源仍停用，須先核對精確 API／RSS／檔案端點、授權條件和更新頻率；不可把任意使用者網址當成抓取目標。
 
 ## 設定
 
@@ -29,16 +29,16 @@ npx wrangler dev
 npx wrangler deploy
 ```
 
-排程設為每天 01:00 UTC（台灣時間 09:00）。要手動執行，對 `/collect` 發送帶有 `Authorization: Bearer <INGEST_CRON_TOKEN>` 的 POST JSON；可帶 `{"sourceIds":["moj_law"]}`，不能傳入 URL。`GET /health` 僅回報服務狀態。
+目前已停用 Cloudflare Cron（2026-11-30）；未重新啟用前不會自動排程。要手動執行，對 `/collect` 發送帶有 `Authorization: Bearer <INGEST_CRON_TOKEN>` 的 POST JSON；可帶 `{"sourceIds":["moj_rental_deposit","moj_labor_work_hours"]}`，不能傳入 URL。`GET /health` 僅回報服務狀態。
 
 ## 寫入與防護
 
 - 只接受 HTTPS，主機必須與來源登錄的完整 hostname 相符；每次重新導向都重新檢查 hostname，最多四次。
 - 目前上限為每個回應 4 MiB。HTML／JSON／XML／純文字原樣解碼存 `raw_text`；PDF 原始位元組存私有 Storage。
-- 每筆記錄保存 `source_url`、最終 `canonical_url`、`fetched_at`、HTTP ETag／Last-Modified、內容類型和 SHA-256。`published_at`、`published_date` 在尚未由官方資料欄位確認前保持 `null`；不把抓取時間偽裝成公布時間。
-- HTTP 304 不新增資料。其他重複內容以 `(source_id, canonical_url, content_hash)` upsert；Supabase migration 需要對這三欄建立 unique constraint。
+- 每筆記錄保存 `source_url`、最終 `canonical_url`、`fetched_at`、HTTP ETag／Last-Modified、內容類型和 SHA-256。設定檔可提供已核對的法規標題與條號；只在原文出現明確「公布日期／發布日期」時填 `published_at`，只有 HTTP Last-Modified 或原文明確修正／更新日期時填 `source_updated_at`。不把抓取時間偽裝成公布時間。
+- HTTP 304 不新增資料。每個 `source_id + canonical_url` 只保留一筆 `is_current=true` 的最新原始資料；相同雜湊沿用同一列，新雜湊建立 current 版本並將舊版標為歷史版本。舊 raw 文件保留供審計，不再進入處理器或待審清單。寫入由僅限 `service_role` 執行的 `upsert_latest_raw_document` RPC 原子完成。
 - 金鑰只由 Worker secrets 讀取，不寫入程式碼或回傳給瀏覽器。原始內容不輸出到 Worker logs。
 
 ## 限制
 
-目前沒有啟用來源，也沒有任何部署或 Supabase 連線設定。這是原始資料收集器骨架；各來源的端點和格式核實後，仍需為它們加入明確 adapter，才能定期發現新資料。後續審查、分類、30 字摘要與人工通知由獨立處理流程負責。
+Worker 已部署並連線 Supabase；目前 Cron 暫停，收集由維護者手動觸發。`moi_rental_law` CSV 是法令彙編索引，包含年度、名稱、格式和下載網址；Collector 只保存原始內容，沒有官方文件標題的索引列會被本機處理器送人工複核。法務部兩個單條文頁面保存原始 HTML 和登錄的正式標題。每個來源端點只有最新版本會進入本機分類流程；更新版會使舊版未完成待辦自動標記為 dismissed，並留 `superseded` 審計事件。後續品質檢查、分類、30 字摘要與人工通知由獨立處理流程負責。

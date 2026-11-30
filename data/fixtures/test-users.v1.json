@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.0.0",
+  "purpose": "本機推薦評分測試 persona；不是 Supabase Auth 帳號，也不含登入憑證。",
+  "users": [
+    {
+      "id": "test-persona-renter-student",
+      "name": "租屋學生",
+      "topicTags": ["租屋權益"],
+      "audienceTags": ["租屋族", "學生"]
+    },
+    {
+      "id": "test-persona-student-worker",
+      "name": "學生打工者",
+      "topicTags": ["學生打工", "勞動保障"],
+      "audienceTags": ["學生"]
+    },
+    {
+      "id": "test-persona-general-worker",
+      "name": "一般勞工",
+      "topicTags": ["勞動保障"],
+      "audienceTags": ["勞工"]
+    }
+  ]
+}

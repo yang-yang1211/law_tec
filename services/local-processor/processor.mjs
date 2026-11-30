@@ -31,10 +31,12 @@ const CONFIG = {
   maxSourceChars: boundedInteger(process.env.MAX_SOURCE_CHARS, 24000, 1000, 100000),
   minConfidence: boundedNumber(process.env.MIN_CLASSIFICATION_CONFIDENCE, 0.85, 0, 1),
   ollamaTimeoutMs: boundedInteger(process.env.OLLAMA_TIMEOUT_MS, 90000, 1000, 600000),
+  ollamaContext: boundedInteger(process.env.OLLAMA_NUM_CTX, 0, 256, 32768),
+  ollamaBatch: boundedInteger(process.env.OLLAMA_NUM_BATCH, 0, 1, 512),
 };
 
 const TOPIC_TAGS = ["租屋權益", "學生打工", "勞動保障"];
-const AUDIENCE_TAGS = ["租屋族", "學生"];
+const AUDIENCE_TAGS = ["租屋族", "學生", "勞工"];
 const RECORD_TYPES = ["bill", "meeting", "regulation", "official_notice"];
 
 const SCOPE_TERMS = {
@@ -49,10 +51,20 @@ main().catch((error) => {
 });
 
 async function main() {
+  if (process.argv[2] === "--preview") {
+    await previewFixture(process.argv[3]);
+    return;
+  }
+  if (process.argv[2] === "--preview-raw") {
+    assertConfig();
+    await previewRawDocument(process.argv[3]);
+    return;
+  }
   assertConfig();
   const rows = await supabaseSelect("raw_documents", {
     select: "*",
     processing_status: "eq.fetched",
+    is_current: "eq.true",
     order: "fetched_at.asc",
     limit: String(CONFIG.processLimit),
   });
@@ -76,10 +88,82 @@ async function main() {
   console.log(JSON.stringify({ event: "processor_finished", ...counts }));
 }
 
+async function previewFixture(itemId) {
+  const fixture = JSON.parse(await readFile(path.resolve(scriptDir, "../../data/fixtures/news-items.v1.json"), "utf8"));
+  const item = fixture.items.find((entry) => entry.id === itemId && entry.verificationStatus === "verified");
+  if (!item) throw new Error("--preview 需要一個已核對的 fixture ID");
+  const sourceText = item.sourceExcerpt;
+  const row = { official_title: item.title, source_url: item.source.url };
+  const started = Date.now();
+  const scopeMatches = matchedTopics(sourceText);
+  const suggestion = await classifyLocally(row, sourceText, scopeMatches);
+  const validation = validateSuggestion(suggestion, sourceText, scopeMatches, titleRecordType(row.official_title));
+  console.log(JSON.stringify({ model: CONFIG.ollamaModel, itemId, elapsedMs: Date.now() - started, suggestion, validation,
+    candidateStatus: validation.ok && suggestion.confidence >= CONFIG.minConfidence ? "classified" : "needs_review" }, null, 2));
+}
+
+async function previewRawDocument(rawDocumentId) {
+  if (!rawDocumentId) throw new Error("--preview-raw 需要 Supabase raw_documents UUID");
+  const rows = await supabaseSelect("raw_documents", { select: "*", id: `eq.${rawDocumentId}`, limit: "1" });
+  const row = rows[0];
+  if (!row) throw new Error("找不到指定的 raw_documents；不會寫入資料庫");
+  if (row.is_current === false) throw new Error("指定原始資料已被較新版本取代；請預覽 current 版本，不會寫入資料庫");
+
+  const started = Date.now();
+  const extraction = prepareModelText(row);
+  if (!extraction.ok) {
+    console.log(JSON.stringify({ model: CONFIG.ollamaModel, rawDocumentId, elapsedMs: Date.now() - started,
+      extraction: extraction.publicResult, candidateStatus: "needs_review", reviewReason: extraction.reviewReason,
+      databaseWrites: false }, null, 2));
+    return;
+  }
+
+  const modelRow = { ...row, official_title: row.official_title?.trim() || extraction.officialTitle || null };
+  const sourceCheck = await runSourceChecks(modelRow, row.source_url || row.original_url || "", extraction.text);
+  sourceCheck.publicResult.content_extraction = extraction.publicResult;
+  if (!sourceCheck.passed || Array.from(extraction.text).length > CONFIG.maxSourceChars) {
+    const candidateStatus = sourceCheck.configurationIssues.length > 0 || sourceCheck.rejectReasons.length === 0
+      ? "needs_review" : "rejected";
+    const reviewReason = [...sourceCheck.configurationIssues, ...sourceCheck.rejectReasons, ...sourceCheck.reviewReasons].join("；")
+      || `原始文字超過本機模型處理上限 ${CONFIG.maxSourceChars} 字`;
+    console.log(JSON.stringify({ model: CONFIG.ollamaModel, rawDocumentId, elapsedMs: Date.now() - started,
+      extraction: extraction.publicResult, sourceCheck: sourceCheck.publicResult, candidateStatus, reviewReason,
+      databaseWrites: false }, null, 2));
+    return;
+  }
+
+  const modelSuggestion = await classifyLocally(modelRow, extraction.text, sourceCheck.scopeMatches);
+  const citation = applyExactArticleCitation(modelSuggestion, extraction);
+  const suggestion = citation.suggestion;
+  if (citation.used) sourceCheck.publicResult.citation_quote_source = "exact_sentence_from_official_article";
+  const validation = validateSuggestion(suggestion, extraction.text, sourceCheck.scopeMatches, titleRecordType(modelRow.official_title));
+  const candidateStatus = validation.ok && suggestion.confidence >= CONFIG.minConfidence ? "classified" : "needs_review";
+  const reviewReason = [...validation.reasons, ...(suggestion.confidence < CONFIG.minConfidence ? [`信心 ${suggestion.confidence} 低於門檻 ${CONFIG.minConfidence}`] : [])].join("；");
+  console.log(JSON.stringify({ model: CONFIG.ollamaModel, rawDocumentId, elapsedMs: Date.now() - started,
+    extraction: extraction.publicResult, sourceCheck: sourceCheck.publicResult, suggestion, validation,
+    candidateStatus, reviewReason, databaseWrites: false }, null, 2));
+}
+
 async function processDocument(row) {
-  const text = getRawText(row);
+  const extraction = prepareModelText(row);
   const sourceUrl = row.source_url || row.original_url || "";
-  const sourceCheck = await runSourceChecks(row, sourceUrl, text);
+  if (!extraction.ok) {
+    const reason = extraction.reviewReason;
+    const checkResult = { content_extraction: extraction.publicResult, passed: false };
+    const candidate = await saveCandidate({ rawDocumentId: row.id, candidateStatus: "needs_review", sourceCheck: checkResult, reviewReason: reason });
+    await updateRawStatus(row.id, "needs_review", checkResult);
+    await ensureReviewTask(row.id, reason, candidate?.id);
+    logResult(row.id, "needs_review", reason);
+    return "needs_review";
+  }
+
+  const text = extraction.text;
+  const modelRow = {
+    ...row,
+    official_title: row.official_title?.trim() || extraction.officialTitle || null,
+  };
+  const sourceCheck = await runSourceChecks(modelRow, sourceUrl, text);
+  sourceCheck.publicResult.content_extraction = extraction.publicResult;
 
   if (!sourceCheck.passed) {
     const candidateStatus = sourceCheck.configurationIssues.length > 0
@@ -110,7 +194,10 @@ async function processDocument(row) {
 
   let suggestion;
   try {
-    suggestion = await classifyLocally(row, text, sourceCheck.scopeMatches);
+    const modelSuggestion = await classifyLocally(modelRow, text, sourceCheck.scopeMatches);
+    const citation = applyExactArticleCitation(modelSuggestion, extraction);
+    suggestion = citation.suggestion;
+    if (citation.used) sourceCheck.publicResult.citation_quote_source = "exact_sentence_from_official_article";
   } catch (error) {
     if (error instanceof LocalServiceError) throw error;
     const reason = `本機模型輸出無法安全採用：${error.message}`;
@@ -121,11 +208,12 @@ async function processDocument(row) {
     return "needs_review";
   }
 
-  const validation = validateSuggestion(suggestion, text, sourceCheck.scopeMatches);
-  const candidateStatus = validation.ok && suggestion.confidence >= CONFIG.minConfidence ? "classified" : "needs_review";
+  const validation = validateSuggestion(suggestion, text, sourceCheck.scopeMatches, titleRecordType(modelRow.official_title));
+  const confidence = suggestion?.confidence;
+  const candidateStatus = validation.ok && confidence >= CONFIG.minConfidence ? "classified" : "needs_review";
   const reviewReason = candidateStatus === "classified"
     ? "模型草稿待人工核對；此流程不會自動標記 verified 或發布"
-    : [...validation.reasons, ...(suggestion.confidence < CONFIG.minConfidence ? [`信心 ${suggestion.confidence} 低於門檻 ${CONFIG.minConfidence}`] : [])].join("；");
+    : [...validation.reasons, ...(confidence < CONFIG.minConfidence ? [`信心 ${confidence} 低於門檻 ${CONFIG.minConfidence}`] : [])].join("；");
 
   const candidate = await saveCandidate({
     rawDocumentId: row.id,
@@ -139,6 +227,120 @@ async function processDocument(row) {
   await ensureReviewTask(row.id, reviewReason, candidate?.id);
   logResult(row.id, candidateStatus, reviewReason);
   return candidateStatus;
+}
+
+function prepareModelText(row) {
+  const rawText = getRawText(row);
+  const contentType = String(row.content_type || "").toLowerCase();
+  const isHtml = contentType.includes("html") || /^\s*(?:<!doctype\s+html|<html\b)/i.test(rawText);
+  if (!isHtml) {
+    return {
+      ok: true,
+      text: rawText,
+      officialTitle: null,
+      publicResult: { method: "raw_text", raw_characters: Array.from(rawText).length, model_characters: Array.from(rawText).length },
+    };
+  }
+
+  const safeResult = (reviewReason, details = {}) => ({
+    ok: false,
+    reviewReason,
+    publicResult: { method: "manual_review_required", raw_characters: Array.from(rawText).length, ...details },
+  });
+  if (Array.from(rawText).length > 250000) {
+    return safeResult("HTML 原始頁超過安全解析上限，未傳給模型，請人工複核");
+  }
+
+  let pageUrl;
+  try { pageUrl = new URL(row.source_url || row.original_url || ""); }
+  catch { return safeResult("HTML 來源網址無效，未傳給模型，請人工複核"); }
+  if (pageUrl.hostname.toLowerCase() !== "law.moj.gov.tw" || !/^\/LawClass\/LawSingle\.aspx$/i.test(pageUrl.pathname)) {
+    return safeResult("此 HTML 來源沒有核准的單條文擷取規則；未傳送整頁內容，請人工複核", { source_host: pageUrl.hostname });
+  }
+
+  const visibleText = htmlToVisibleText(rawText);
+  const sectionHeading = visibleText.indexOf("條文內容");
+  if (sectionHeading < 0) {
+    return safeResult("法規頁找不到「條文內容」標記；未傳送整頁內容，請人工複核", { extractor: "law_moj_single_article_v1" });
+  }
+
+  const section = visibleText.slice(sectionHeading + "條文內容".length);
+  const sourceIdMatch = String(row.source_record_id || "").match(/#(\d+)(?:$|\b)/);
+  const titleIdMatch = String(row.official_title || "").match(/第\s*(\d+)\s*條/);
+  const articleNumber = sourceIdMatch?.[1] || titleIdMatch?.[1];
+  if (!articleNumber) {
+    return safeResult("來源紀錄未提供條號，無法安全定位單一條文；未傳給模型，請人工複核", { extractor: "law_moj_single_article_v1" });
+  }
+
+  const articlePattern = new RegExp(`第\\s*${articleNumber}\\s*條`);
+  const articleMatch = articlePattern.exec(section);
+  if (!articleMatch) {
+    return safeResult(`法規頁找不到來源識別指定的第 ${articleNumber} 條；未傳給模型，請人工複核`, { extractor: "law_moj_single_article_v1", target_article: articleNumber });
+  }
+
+  const stopMarkers = ["最新訊息", "中央法規", "司法解釋", "條約協定", "兩岸協議", "訂閱電子報", "本網站係提供法規"];
+  const stopPositions = stopMarkers.map((marker) => section.indexOf(marker, articleMatch.index + articleMatch[0].length)).filter((index) => index >= 0);
+  if (!stopPositions.length) {
+    return safeResult("法規條文後找不到安全的頁尾邊界；避免把導覽內容送給模型，請人工複核", { extractor: "law_moj_single_article_v1", target_article: articleNumber });
+  }
+
+  const articleEnd = Math.min(...stopPositions);
+  const articleText = section.slice(articleMatch.index, articleEnd)
+    .replace(/(?:\s*[＊*•·]\s*){2,}$/g, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s*\n\s*/g, "\n")
+    .trim();
+  const forbiddenNavigation = /整合查詢|熱門詞彙|加入資料夾|訂閱電子報|瀏覽人次|網站使用說明/;
+  if (articleText.length < 40 || forbiddenNavigation.test(articleText)) {
+    return safeResult("擷取到的條文內容過短或仍含網站導覽文字；未傳給模型，請人工複核", { extractor: "law_moj_single_article_v1", target_article: articleNumber });
+  }
+
+  const metadata = section.slice(0, articleMatch.index);
+  const titleMatch = /法規名稱\s*[：:]?\s*([\s\S]*?)\s*法規類別/.exec(metadata);
+  const titleFromHtml = titleMatch?.[1]?.replace(/\bEN\b/g, " ").replace(/\s+/g, " ").trim();
+  const officialTitle = row.official_title?.trim() || titleFromHtml || null;
+  if (!officialTitle) {
+    return safeResult("法規頁未能擷取官方標題；未傳給模型，請人工複核", { extractor: "law_moj_single_article_v1", target_article: articleNumber });
+  }
+
+  return {
+    ok: true,
+    text: articleText,
+    officialTitle,
+    publicResult: {
+      method: "law_moj_single_article_v1",
+      raw_characters: Array.from(rawText).length,
+      model_characters: Array.from(articleText).length,
+      target_article: articleNumber,
+      navigation_excluded: true,
+      end_boundary: stopMarkers.find((marker) => section.indexOf(marker, articleMatch.index + articleMatch[0].length) === articleEnd) || "official_footer_marker",
+    },
+  };
+}
+
+function htmlToVisibleText(html) {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style|noscript|template|svg|iframe)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/<(input|img|meta|link|br)\b[^>]*>/gi, " ")
+    .replace(/<\/(p|li|tr|td|th|h[1-6]|section|article|div)\s*>/gi, "\n")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&#x([\da-f]{1,6});/gi, (_match, hex) => safeCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d{1,7});/g, (_match, decimal) => safeCodePoint(Number(decimal)))
+    .replace(/&nbsp;|&nbsp|&#160;/gi, " ")
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&#39;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&")
+    .replace(/\u00a0/g, " ")
+    .replace(/[ \t\f\v]+/g, " ")
+    .replace(/\s*\n\s*/g, "\n")
+    .trim();
+}
+
+function safeCodePoint(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 0x10ffff ? String.fromCodePoint(value) : " ";
 }
 
 async function runSourceChecks(row, sourceUrl, text) {
@@ -177,9 +379,7 @@ async function runSourceChecks(row, sourceUrl, text) {
   if (!supportedType) reviewReasons.push(`未預期的來源格式：${contentType}`);
   if (/pdf/.test(contentType) && content.length < 100) reviewReasons.push("PDF 尚未取得可供核對的文字內容");
 
-  const scopeMatches = Object.entries(SCOPE_TERMS)
-    .filter(([, terms]) => terms.some((term) => content.includes(term)))
-    .map(([topic]) => topic);
+  const scopeMatches = matchedTopics(content);
   if (scopeMatches.length === 0) rejectReasons.push("內容沒有命中租屋、學生打工或勞工權益範圍詞彙");
 
   const hash = String(row.content_hash || sha256(content));
@@ -218,19 +418,70 @@ async function runSourceChecks(row, sourceUrl, text) {
   return { passed, rejectReasons, reviewReasons, configurationIssues, scopeMatches, publicResult };
 }
 
+function matchedTopics(content) {
+  return Object.entries(SCOPE_TERMS).filter(([, terms]) => terms.some((term) => content.includes(term))).map(([topic]) => topic);
+}
+
+function titleRecordType(title) {
+  const normalizedTitle = String(title || "").trim();
+  if (/草案|法案/.test(normalizedTitle)) return "bill";
+  if (/議程|會議紀錄/.test(normalizedTitle)) return "meeting";
+  if (/公告|新聞稿/.test(normalizedTitle)) return "official_notice";
+  const documentTitle = normalizedTitle.replace(/第\s*[\d零一二三四五六七八九十百千]+\s*條\s*$/u, "");
+  if (/(?:法|條例|辦法|準則|規則)$/.test(documentTitle)) return "regulation";
+  return null;
+}
+
+function supportedAudiences(scopeMatches) {
+  const audiences = new Set();
+  if (scopeMatches.includes("租屋權益")) audiences.add("租屋族");
+  if (scopeMatches.includes("學生打工")) audiences.add("學生");
+  if (scopeMatches.includes("勞動保障")) audiences.add("勞工");
+  return [...audiences];
+}
+
+function requiredDraftTerms(sourceText) {
+  const rules = [];
+  if (/擔保之金額|押金之金額/.test(sourceText)) {
+    rules.push({ pattern: /押租?金|擔保(?:之金額|金)/, term: "押金或擔保金" });
+  }
+  if (/正常工作時間[^。\n]*不得超過/.test(sourceText)) {
+    rules.push({ pattern: /正常(?:工作時間|工時)/, term: "正常工時" });
+  }
+  return rules;
+}
+
+function applyExactArticleCitation(suggestion, extraction) {
+  if (extraction.publicResult.method !== "law_moj_single_article_v1") return { suggestion, used: false };
+  const modelQuote = typeof suggestion?.evidence_quote === "string" ? suggestion.evidence_quote.trim() : "";
+  if (modelQuote.length >= 6 && extraction.text.includes(modelQuote)) return { suggestion, used: false };
+
+  const articleBody = extraction.text.replace(/^\s*第\s*[\d零一二三四五六七八九十百千]+\s*條\s*/u, "").trim();
+  const exactSentence = articleBody.match(/[^。！？!?]+[。！？!?]/u)?.[0]?.trim() || "";
+  if (exactSentence.length < 6 || !extraction.text.includes(exactSentence)) return { suggestion, used: false };
+  return { suggestion: { ...suggestion, evidence_quote: exactSentence }, used: true };
+}
+
 async function classifyLocally(row, sourceText, scopeMatches) {
   if (!CONFIG.ollamaModel) throw new Error("尚未設定 OLLAMA_MODEL；請先選定並在本機載入模型");
+  const knownType = titleRecordType(row.official_title);
+  const audienceTags = supportedAudiences(scopeMatches);
+  const quotes = [...new Set((sourceText.match(/[^。！？\r\n]+[。！？]?/g) || [])
+    .map((sentence) => sentence.trim()).filter((sentence) => sentence.length >= 6 && sentence.length <= 180))];
+  const evidenceProperty = quotes.length && quotes.length <= 12
+    ? { type: "string", enum: ["", ...quotes] } : { type: "string", maxLength: 180 };
 
   const schema = {
     type: "object",
-    required: ["recordType", "topicTags", "audienceTags", "evidence_quote", "confidence", "summary"],
+    required: ["recordType", "topicTags", "audienceTags", "evidence_quote", "confidence", "summary", "headline"],
     properties: {
-      recordType: { type: "string", enum: RECORD_TYPES },
-      topicTags: { type: "array", items: { type: "string", enum: TOPIC_TAGS }, uniqueItems: true },
-      audienceTags: { type: "array", items: { type: "string", enum: AUDIENCE_TAGS }, uniqueItems: true },
-      evidence_quote: { type: "string" },
+      recordType: { type: "string", enum: knownType ? [knownType] : RECORD_TYPES },
+      topicTags: { type: "array", items: { type: "string", enum: scopeMatches.length ? scopeMatches : TOPIC_TAGS }, uniqueItems: true },
+      audienceTags: { type: "array", items: { type: "string", enum: audienceTags }, uniqueItems: true },
+      evidence_quote: evidenceProperty,
       confidence: { type: "number", minimum: 0, maximum: 1 },
-      summary: { type: "string" },
+      summary: { type: "string", minLength: 1, maxLength: 30 },
+      headline: { type: "string", minLength: 8, maxLength: 28 },
     },
     additionalProperties: false,
   };
@@ -238,16 +489,23 @@ async function classifyLocally(row, sourceText, scopeMatches) {
   const body = {
     model: CONFIG.ollamaModel,
     stream: false,
+    ...(/^qwen3(?:[:.-]|$)/i.test(CONFIG.ollamaModel) ? { think: false } : {}),
     format: schema,
-    options: { temperature: 0 },
+    options: {
+      temperature: 0, num_predict: 384,
+      ...(CONFIG.ollamaContext ? { num_ctx: CONFIG.ollamaContext } : {}),
+      ...(CONFIG.ollamaBatch ? { num_batch: CONFIG.ollamaBatch } : {}),
+    },
     messages: [
       {
         role: "system",
         content: [
           "你是台灣官方權益文件的分類草稿工具。你只能依照提供的原始資料，不可補充外部常識或推測法律適用、資格、效力或生效日期。",
-          `可用 topicTags：${TOPIC_TAGS.join("、")}。可用 audienceTags：${AUDIENCE_TAGS.join("、")}。recordType 只能為 ${RECORD_TYPES.join("、")}。`,
+          `可用 topicTags：${scopeMatches.join("、")}。可用 audienceTags：${audienceTags.join("、")}。recordType 只能為 ${(knownType ? [knownType] : RECORD_TYPES).join("、")}。`,
           "summary 是網站卡片用重點，必須不超過 30 個 Unicode 字元，直接陳述來源支持的事實。",
-          "evidence_quote 必須逐字摘錄原始內容中支持分類與重點的連續原文，不可改寫。沒有明確依據就輸出空字串、空標籤並降低 confidence。",
+          "headline 是網站用的短標題，8 至 28 個 Unicode 字元，保留重要限制，不能把草案寫成已生效規定。",
+          ...requiredDraftTerms(sourceText).map(({ term }) => `summary 和 headline 都要寫出「${term}」，以保留原文所指的範圍。`),
+          "evidence_quote 必須從 sourceText 逐字複製支持重點的一句或一段（至少 6 字），不能用文件標題或改寫。沒有明確依據就輸出空字串、空標籤並降低 confidence。",
           "只輸出符合 JSON schema 的結果。分類和摘要都只是待人工審查草稿，不能代表資料已核實。",
         ].join("\n"),
       },
@@ -268,7 +526,10 @@ async function classifyLocally(row, sourceText, scopeMatches) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   }, CONFIG.ollamaTimeoutMs);
-  if (!response.ok) throw new LocalServiceError(`本機 Ollama 回應 HTTP ${response.status}`);
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 400);
+    throw new LocalServiceError(`本機 Ollama 回應 HTTP ${response.status}${detail ? `：${detail}` : ""}`);
+  }
   let result;
   try { result = await response.json(); }
   catch { throw new LocalServiceError("本機 Ollama 回傳格式不是 JSON"); }
@@ -277,23 +538,32 @@ async function classifyLocally(row, sourceText, scopeMatches) {
   try { return JSON.parse(content); } catch { throw new Error("模型輸出不是有效 JSON"); }
 }
 
-function validateSuggestion(value, sourceText, scopeMatches) {
+function validateSuggestion(value, sourceText, scopeMatches, knownType) {
   const reasons = [];
   if (!value || typeof value !== "object") return { ok: false, reasons: ["模型輸出不是物件"] };
   if (!RECORD_TYPES.includes(value.recordType)) reasons.push("recordType 不在允許清單");
-  if (!Array.isArray(value.topicTags) || value.topicTags.some((tag) => !TOPIC_TAGS.includes(tag))) reasons.push("topicTags 含未知標籤");
-  if (!Array.isArray(value.audienceTags) || value.audienceTags.some((tag) => !AUDIENCE_TAGS.includes(tag))) reasons.push("audienceTags 含未知標籤");
+  if (knownType && value.recordType !== knownType) reasons.push("分類與官方文件標題的類型不一致");
+  const topics = Array.isArray(value.topicTags) ? value.topicTags : [];
+  const audiences = Array.isArray(value.audienceTags) ? value.audienceTags : [];
+  if (!Array.isArray(value.topicTags) || topics.some((tag) => !TOPIC_TAGS.includes(tag))) reasons.push("topicTags 含未知標籤");
+  if (!Array.isArray(value.audienceTags) || audiences.some((tag) => !supportedAudiences(scopeMatches).includes(tag))) reasons.push("audienceTags 含不相關標籤");
   if (!Number.isFinite(value.confidence) || value.confidence < 0 || value.confidence > 1) reasons.push("confidence 欄位無效");
 
   const summary = typeof value.summary === "string" ? value.summary.trim() : "";
   const summaryLength = Array.from(summary).length;
   if (summaryLength < 1 || summaryLength > 30) reasons.push(`摘要長度不符合 1–30 字限制（目前 ${summaryLength} 字）`);
+  const headline = typeof value.headline === "string" ? value.headline.trim() : "";
+  const headlineLength = Array.from(headline).length;
+  if (headlineLength < 8 || headlineLength > 28) reasons.push(`短標題長度不符合 8–28 字限制（目前 ${headlineLength} 字）`);
 
   const quote = typeof value.evidence_quote === "string" ? value.evidence_quote.trim() : "";
   if (quote.length < 6 || !sourceText.includes(quote)) reasons.push("找不到逐字相符的來源依據句");
-  if (!Array.isArray(value.topicTags) || value.topicTags.some((tag) => !scopeMatches.includes(tag)) || !value.topicTags.some((tag) => scopeMatches.includes(tag))) reasons.push("模型分類未完全對應自動檢查命中的議題");
-  if (new Set(value.topicTags || []).size !== (value.topicTags || []).length) reasons.push("topicTags 有重複值");
-  if (new Set(value.audienceTags || []).size !== (value.audienceTags || []).length) reasons.push("audienceTags 有重複值");
+  for (const { pattern, term } of requiredDraftTerms(sourceText)) {
+    if ([summary, headline].some((draft) => !pattern.test(draft))) reasons.push(`草稿沒有保留原文範圍：${term}`);
+  }
+  if (!topics.length || topics.some((tag) => !scopeMatches.includes(tag))) reasons.push("模型分類未完全對應自動檢查命中的議題");
+  if (new Set(topics).size !== topics.length) reasons.push("topicTags 有重複值");
+  if (new Set(audiences).size !== audiences.length) reasons.push("audienceTags 有重複值");
   return { ok: reasons.length === 0, reasons };
 }
 
@@ -302,12 +572,13 @@ async function saveCandidate({ rawDocumentId, candidateStatus, sourceCheck, sugg
     raw_document_id: rawDocumentId,
     candidate_status: candidateStatus,
     source_check: sourceCheck,
-    suggested_record_type: suggestion?.recordType || null,
-    suggested_topic_tags: suggestion?.topicTags || [],
-    suggested_audience_tags: suggestion?.audienceTags || [],
-    summary_draft: suggestion?.summary || null,
-    evidence_quote: suggestion?.evidence_quote || null,
-    confidence: Number.isFinite(suggestion?.confidence) ? suggestion.confidence : null,
+    suggested_record_type: RECORD_TYPES.includes(suggestion?.recordType) ? suggestion.recordType : null,
+    suggested_topic_tags: Array.isArray(suggestion?.topicTags) ? suggestion.topicTags.filter((tag) => TOPIC_TAGS.includes(tag)) : [],
+    suggested_audience_tags: Array.isArray(suggestion?.audienceTags) ? suggestion.audienceTags.filter((tag) => AUDIENCE_TAGS.includes(tag)) : [],
+    summary_draft: typeof suggestion?.summary === "string" ? suggestion.summary.trim() || null : null,
+    headline_draft: typeof suggestion?.headline === "string" ? suggestion.headline.trim() || null : null,
+    evidence_quote: typeof suggestion?.evidence_quote === "string" ? suggestion.evidence_quote.trim() || null : null,
+    confidence: Number.isFinite(suggestion?.confidence) && suggestion.confidence >= 0 && suggestion.confidence <= 1 ? suggestion.confidence : null,
     review_reason: reviewReason || null,
     model_name: suggestion ? CONFIG.ollamaModel : null,
     processed_at: new Date().toISOString(),

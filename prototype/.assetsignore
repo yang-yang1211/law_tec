@@ -5,3 +5,5 @@ wrangler.jsonc
 /.dev.vars*
 /.env*
 *.map
+qa-demo.mjs
+qa.test.mjs

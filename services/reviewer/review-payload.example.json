@@ -2,6 +2,7 @@
   "id": "REPLACE_WITH_STABLE_NEWS_ITEM_ID",
   "recordType": "regulation",
   "title": "REPLACE_WITH_EXACT_OFFICIAL_TITLE",
+  "feedTitle": "填入經人工核對的首頁短標題",
   "summary": "填入經人工核對的30字內重點",
   "topicTags": ["租屋權益"],
   "audienceTags": ["租屋族"],
@@ -18,6 +19,7 @@
     "url": "https://REPLACE_WITH_EXACT_RAW_SOURCE_URL",
     "publishedAt": null,
     "publishedDate": null,
+    "effectiveDate": null,
     "accessedAt": "REPLACE_WITH_ACTUAL_REVIEW_TIME_ISO8601_WITH_TIMEZONE",
     "citationLocator": "REPLACE_WITH_ARTICLE_NUMBER_PAGE_OR_OFFICIAL_RECORD_ID"
   },

@@ -1,6 +1,6 @@
 # 人工複核與發布 CLI
 
-這個工具提供維護者查看候選資料、檢查原始文件，並在**明確人工決定發布**後，透過單一 Supabase RPC 寫入正式資料。分類器本身沒有呼叫此 CLI 的功能，也不能把資料自動標成 `verified`。
+這個工具提供維護者查看候選資料、檢查原始文件，並在**明確人工決定發布**後，透過單一 Supabase RPC 寫入正式資料。分類器本身沒有呼叫此 CLI 的功能，也不能把資料自動標成 `verified`。只有 `raw_documents.is_current = true` 的最新版本可以發布；較舊版本保留作稽核，其待審工作會收束並留下取代事件。
 
 ## 設定
 
@@ -39,6 +39,7 @@ node services/reviewer/review.mjs publish --candidate-id <候選 UUID> --reviewe
 - `publishedAt`、`publishedDate`、`updatedAt` 必須沿用原始欄位；未知值維持 `null`，不以抓取時間代替公布時間。
 - `sourceExcerpt` 和每個 `chunk.content` 必須能在保存的原文中逐字找到；沒有可定位的引用就不能發布。
 - `summary` 長度為 1–30 個 Unicode 字元；分類和身分標籤只能使用資料契約的受控詞彙。
+- 提供經複核的 `feedTitle` 時，長度為 8–28 個 Unicode 字元。發布會透過 `publish_reviewed_candidate_with_headline` 在同一交易保存短標題，首頁卡片顯示短標題，詳情顯示官方標題。需要先套用 `20261130000200_reviewed_feed_titles.sql`。
 - `verified_at` 由資料庫 RPC 寫入；`verified_by` 來自 `--reviewer`。模型的信心分數不會取代人工核對。
 
 本 CLI 不會寄 Email 或 LINE 通知，也不會呼叫 LLM。尚未建立 Supabase 專案、套用 migration 或設定金鑰時，不要執行 `publish`。

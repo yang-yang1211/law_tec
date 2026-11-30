@@ -146,15 +146,18 @@ async function fetchAndStoreRaw(source, endpoint, registeredAllowedHosts, supaba
 
   const verifiedFinalUrl = canonicalize(finalUrl || response.url || endpoint.href);
   assertEndpointAllowed(source, verifiedFinalUrl.href, registeredAllowedHosts);
+  const publishedAt = findLabeledDate(rawText || "", "公布日期|發布日期");
+  const sourceUpdatedAt = parseHttpDate(response.headers.get("last-modified"))
+    || findLabeledDate(rawText || "", "修正日期|更新日期|修訂日期");
   const row = {
     source_id: source.id,
     source_url: endpoint.href,
     canonical_url: verifiedFinalUrl.href,
-    source_record_id: null,
-    official_title: null,
-    published_at: null,
-    published_date: null,
-    source_updated_at: null,
+    source_record_id: source.sourceRecordId || null,
+    official_title: source.officialTitle || null,
+    published_at: publishedAt,
+    published_date: publishedAt?.slice(0, 10) || null,
+    source_updated_at: sourceUpdatedAt,
     fetched_at: fetchedAt,
     content_type: contentType,
     raw_text: rawText,
@@ -173,17 +176,46 @@ async function fetchAndStoreRaw(source, endpoint, registeredAllowedHosts, supaba
     error_message: null,
   };
 
-  await upsertRawDocument(supabase, row);
+  const stored = await upsertLatestRawDocument(supabase, row);
   console.log(JSON.stringify({
-    event: "raw_document_saved",
+    event: "raw_document_upserted",
     sourceId: source.id,
     sourceUrl: row.source_url,
     contentType,
     contentBytes: bytes.byteLength,
     contentHash,
     fetchedAt,
+    outcome: stored.outcome,
+    rawDocumentId: stored.rawDocumentId,
   }));
-  return { status: "fetched", contentHash, fetchedAt, contentType };
+  return {
+    status: stored.outcome === "same_content" ? "unchanged_content" : "fetched",
+    rawDocumentId: stored.rawDocumentId,
+    contentHash,
+    fetchedAt,
+    contentType,
+  };
+}
+
+function findLabeledDate(rawText, labels) {
+  const text = rawText.replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ");
+  const match = text.match(new RegExp(`(?:${labels})\\s*[:：]?\\s*(?:民國|民国)?\\s*(\\d{2,4})\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日`));
+  if (!match) return null;
+  let year = Number(match[1]);
+  if (year < 1911) year += 1911;
+  return isoDate(year, Number(match[2]), Number(match[3]));
+}
+
+function parseHttpDate(value) {
+  if (!value) return null;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+}
+
+function isoDate(year, month, day) {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return date.toISOString();
 }
 
 async function fetchAllowedRedirects(initialUrl, source, registeredAllowedHosts, options) {
@@ -224,6 +256,7 @@ async function findPreviousRecord(supabase, sourceId, canonicalUrl) {
     select: "etag,last_modified,content_hash",
     source_id: `eq.${sourceId}`,
     source_url: `eq.${canonicalUrl}`,
+    is_current: "eq.true",
     order: "fetched_at.desc",
     limit: "1",
   });
@@ -233,22 +266,28 @@ async function findPreviousRecord(supabase, sourceId, canonicalUrl) {
   return rows[0] ?? null;
 }
 
-async function upsertRawDocument(supabase, row) {
-  const endpoint = new URL("/rest/v1/raw_documents", supabase.url);
-  endpoint.search = new URLSearchParams({ on_conflict: "source_id,canonical_url,content_hash" });
+async function upsertLatestRawDocument(supabase, row) {
+  const endpoint = new URL("/rest/v1/rpc/upsert_latest_raw_document", supabase.url);
   const response = await fetch(endpoint, {
     method: "POST",
     headers: {
       ...Object.fromEntries(supabaseHeaders(supabase)),
       "Content-Type": "application/json",
-      Prefer: "resolution=merge-duplicates,return=minimal",
+      Accept: "application/json",
     },
-    body: JSON.stringify(row),
+    body: JSON.stringify({ document_payload: row }),
   });
   if (!response.ok) {
     const detail = await response.text();
-    throw new Error(`Supabase upsert failed with HTTP ${response.status}: ${detail.slice(0, 300)}`);
+    throw new Error(`latest raw document RPC failed with HTTP ${response.status}: ${detail.slice(0, 300)}`);
   }
+  const rows = await response.json();
+  const result = Array.isArray(rows) ? rows[0] : null;
+  if (!result || !["new_version", "same_content"].includes(result.outcome)
+    || typeof result.raw_document_id !== "string") {
+    throw new Error("latest raw document RPC returned an invalid result");
+  }
+  return { outcome: result.outcome, rawDocumentId: result.raw_document_id };
 }
 
 async function uploadRawObject(supabase, bucket, path, bytes, contentType) {

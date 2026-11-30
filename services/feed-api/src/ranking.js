@@ -112,6 +112,6 @@ export function tagReasons(item, profile) {
 export function matchesQuery(item, query) {
   const normalized = String(query || "").trim().toLowerCase();
   if (!normalized) return true;
-  const fields = [item.title, item.summary, ...(item.topicTags || []), ...(item.audienceTags || [])];
+  const fields = [item.title, item.feedTitle, item.summary, ...(item.topicTags || []), ...(item.audienceTags || [])];
   return fields.join(" ").toLowerCase().includes(normalized);
 }

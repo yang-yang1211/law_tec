@@ -4,7 +4,8 @@
   const anonKey = String(config.supabasePublishableKey || config.supabaseAnonKey || "").trim();
   const feedApiUrl = cleanBase(config.feedApiUrl);
   const chatApiUrl = cleanBase(config.chatApiUrl);
-  const enabled = Boolean(supabaseUrl && anonKey && feedApiUrl);
+  const fixtureMode = config.fixtureMode === true && ["127.0.0.1", "localhost"].includes(location.hostname);
+  const enabled = fixtureMode || Boolean(supabaseUrl && anonKey && feedApiUrl);
   const sessionKey = "lawradar-auth-session";
   let session = readSession();
   let feedTimer = null;
@@ -31,7 +32,15 @@
   if (chatSubheading) chatSubheading.textContent = "僅檢索已核對資料；無資料時不呼叫模型";
   const chatWelcome = document.querySelector("#chat-log .chat-welcome");
   if (chatWelcome) {
-    chatWelcome.innerHTML = `<b>我只會查詢資料庫中已核對的官方資料。</b>如果找不到足夠內容，會直接告訴你查無相關資料，不會自行補答案。`;
+    chatWelcome.innerHTML = `<b>${fixtureMode ? "本機驗收模式使用已核對的官方示例資料。" : "我只會查詢資料庫中已核對的官方資料。"}</b>資料不足時會明確拒答。<div class="prompt-row"><button class="prompt-chip">正常工時一天幾小時？</button><button class="prompt-chip">租屋押金有上限嗎？</button></div>`;
+  }
+
+  if (fixtureMode) {
+    document.querySelector("#view-home .fine-print").textContent = "本機驗收資料，附官方來源與條文定位。";
+    if (status) status.textContent = "本機驗收模式，可直接瀏覽與提問。";
+    for (const button of [signInButton, signUpButton, signOutButton]) if (button) button.disabled = true;
+    refreshFeed();
+    return;
   }
 
   accountForm.addEventListener("submit", async (event) => {
@@ -135,6 +144,18 @@
   }
 
   async function loadFeed() {
+    if (fixtureMode) {
+      try {
+        const response = await fetch("/api/fixture");
+        if (!response.ok) throw new Error("fixture unavailable");
+        const { items } = await response.json();
+        newsItems = items;
+        window.LAW_RADAR_APPLYING_REMOTE = true;
+        try { renderFeed(); } finally { window.LAW_RADAR_APPLYING_REMOTE = false; }
+        renderSaved();
+      } catch { setFeedMessage("本機驗收資料載入失敗。"); }
+      return;
+    }
     if (!session?.access_token) {
       showSignedOutFeed();
       return;
@@ -193,21 +214,25 @@
     log.append(answer);
     log.scrollTop = log.scrollHeight;
 
-    if (!session?.access_token) {
+    if (!fixtureMode && !session?.access_token) {
       answer.textContent = "請先登入後查詢資料庫。";
       return;
     }
-    if (!chatApiUrl) {
+    if (!fixtureMode && !chatApiUrl) {
       answer.textContent = "聊天 API 尚未設定；沒有呼叫模型，也沒有生成回答。";
       return;
     }
 
     answer.textContent = "正在查詢已核對資料…";
     try {
-      const result = await apiRequest(chatApiUrl, "/chat", { method: "POST", body: { question } });
+      const result = fixtureMode ? await requestFixtureChat(question) : await apiRequest(chatApiUrl, "/chat", { method: "POST", body: { question } });
       answer.replaceChildren();
-      answer.append(document.createTextNode(String(result.answer || "資料庫中查無相關資料")));
+      const answerText = document.createElement("div");
+      answerText.style.whiteSpace = "pre-line";
+      answerText.textContent = String(result.answer || "資料庫中查無相關資料");
+      answer.append(answerText);
       const sources = Array.isArray(result.sources) ? result.sources : [];
+      let sourceNumber = 0;
       for (const source of sources) {
         const parsed = safeHttpsUrl(source.sourceUrl);
         if (!parsed) continue;
@@ -216,13 +241,26 @@
         link.href = parsed.href;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        link.textContent = `來源：${source.title || "官方資料"}${source.citationLocator ? `｜${source.citationLocator}` : ""}`;
+        sourceNumber++;
+        const date = source.publishedAt ? `公布 ${String(source.publishedAt).slice(0, 10)}`
+          : source.checkedAt && `查核 ${String(source.checkedAt).slice(0, 10)}`;
+        const meta = [source.citationLocator, date,
+          source.updatedAt && `更新 ${String(source.updatedAt).slice(0, 10)}`, source.effectiveDate && `施行 ${source.effectiveDate}`,
+          source.billStageLabel, source.legalEffectLabel].filter(Boolean);
+        link.textContent = `[${sourceNumber}] ${[source.title || "官方資料", ...meta].join("｜")}`;
         answer.append(document.createElement("br"), link);
       }
     } catch (error) {
       answer.textContent = error.message || "資料檢索服務暫時無法使用。沒有使用模型補答案。";
     }
     log.scrollTop = log.scrollHeight;
+  }
+
+  async function requestFixtureChat(question) {
+    const response = await fetch("/api/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question }) });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "本機問答暫時無法使用。");
+    return result;
   }
 
   async function apiRequest(base, path, options = {}, retry = true) {

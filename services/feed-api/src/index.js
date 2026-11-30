@@ -1,7 +1,7 @@
 import { followingNewsItems, latestNewsItems, matchesQuery, rankNewsItems } from "./ranking.js";
 
 const TOPIC_TAGS = new Set(["租屋權益", "學生打工", "勞動保障", "消費者保護"]);
-const AUDIENCE_TAGS = new Set(["租屋族", "學生"]);
+const AUDIENCE_TAGS = new Set(["租屋族", "學生", "勞工"]);
 const DEFAULT_PREFERENCES = { topic_tags: ["租屋權益", "學生打工", "消費者保護"], audience_tags: ["租屋族", "學生"] };
 const MAX_FEED_ITEMS = 500;
 
@@ -53,7 +53,7 @@ async function getFeed(config, token, url) {
   const [preferences, rows] = await Promise.all([
     getPreferences(config, token),
     supabaseRequest(config, token, "news_items", {
-      select: "id,record_type,title,summary,topic_tags,audience_tags,bill_stage,legal_effect,source_status_text,meeting_status,published_at,updated_at,meeting_date,source,source_excerpt,verification_status,notification_level",
+      select: "id,record_type,title,feed_title,summary,topic_tags,audience_tags,bill_stage,legal_effect,source_status_text,meeting_status,published_at,updated_at,meeting_date,source,source_excerpt,verification_status,notification_level",
       verification_status: "eq.verified",
       order: "updated_at.desc.nullslast,published_at.desc.nullslast,id.asc",
       limit: String(MAX_FEED_ITEMS),
@@ -115,6 +115,7 @@ function toNewsItem(row) {
     id: row.id,
     recordType: row.record_type,
     title: row.title,
+    feedTitle: row.feed_title ?? null,
     summary: row.summary,
     topicTags: row.topic_tags || [],
     audienceTags: row.audience_tags || [],
