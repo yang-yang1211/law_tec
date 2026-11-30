@@ -7,8 +7,12 @@
   const fixtureMode = config.fixtureMode === true && ["127.0.0.1", "localhost"].includes(location.hostname);
   const enabled = fixtureMode || Boolean(supabaseUrl && anonKey && feedApiUrl);
   const sessionKey = "lawradar-auth-session";
+  const pendingSignupEmailKey = "lawradar-pending-signup-email";
   let session = readSession();
+  let pendingSignupEmail = readPendingSignupEmail();
   let feedTimer = null;
+  let resendCooldownTimer = null;
+  let resendCooldownSeconds = 0;
   let requestSequence = 0;
 
   const status = document.querySelector("#account-status");
@@ -16,8 +20,22 @@
   const signUpButton = document.querySelector("#account-sign-up");
   const signOutButton = document.querySelector("#account-sign-out");
   const accountForm = document.querySelector("#account-form");
+  const accountEmailInput = document.querySelector("#account-email");
+  const accountPasswordInput = document.querySelector("#account-password");
+  const otpPanel = document.querySelector("#account-otp-panel");
+  const otpInput = document.querySelector("#account-otp");
+  const verifyOtpButton = document.querySelector("#account-verify-otp");
+  const resendOtpButton = document.querySelector("#account-resend-otp");
 
   window.LAW_RADAR_CONNECTED_MODE = { enabled, refreshFeed, sendChat, savePreferences };
+
+  const profileDetails = document.querySelector("#profile-details");
+  const profileNameForm = document.querySelector("#profile-name-form");
+  const profileNameInput = document.querySelector("#profile-name");
+  const profileNameSave = document.querySelector("#profile-name-save");
+  const profileNameStatus = document.querySelector("#profile-name-status");
+  const profileDisplayName = document.querySelector("#profile-display-name");
+  const profileAvatar = document.querySelector("#profile-avatar");
 
   if (!enabled) {
     if (status) status.textContent = "目前使用原型示意資料。要連接正式資料，需填入 Supabase 與 Feed API 設定。";
@@ -48,17 +66,26 @@
     await signIn();
   });
   signUpButton.addEventListener("click", signUp);
+  verifyOtpButton.addEventListener("click", verifySignupOtp);
+  resendOtpButton.addEventListener("click", resendSignupOtp);
   signOutButton.addEventListener("click", signOut);
+  profileNameForm?.addEventListener("submit", saveProfileName);
   document.querySelector("#save-interests").addEventListener("click", () => {
     // The prototype's own handler stores the selected labels first.
     setTimeout(() => savePreferences().then(refreshFeed), 0);
   });
 
   if (session?.access_token) {
+    clearPendingSignupEmail();
     updateAccountStatus();
     refreshFeed();
   } else {
     showSignedOutFeed();
+    if (pendingSignupEmail) {
+      accountEmailInput.value = pendingSignupEmail;
+      showOtpPanel(true);
+      setAccountMessage(`請輸入寄到 ${pendingSignupEmail} 的 6 位驗證碼。`);
+    }
   }
 
   async function signIn() {
@@ -67,8 +94,12 @@
     try {
       const email = document.querySelector("#account-email").value.trim();
       const password = document.querySelector("#account-password").value;
+      accountPasswordInput.autocomplete = "current-password";
       const result = await authRequest("/auth/v1/token?grant_type=password", { email, password });
       if (!result.access_token) throw new Error("登入未完成，請確認 Email 驗證狀態與密碼。");
+      clearPendingSignupEmail();
+      showOtpPanel(false);
+      accountPasswordInput.value = "";
       setSession(result);
       await loadPreferences();
       updateAccountStatus();
@@ -82,24 +113,90 @@
   }
 
   async function signUp() {
+    if (!accountEmailInput.reportValidity()) return;
     setAccountMessage("正在建立帳號…");
     setBusy(true);
     try {
       const email = document.querySelector("#account-email").value.trim();
       const password = document.querySelector("#account-password").value;
       if (!email || password.length < 8) throw new Error("請輸入 Email 和至少 8 個字元的密碼。");
+      accountPasswordInput.autocomplete = "new-password";
       const result = await authRequest("/auth/v1/signup", { email, password });
+      accountPasswordInput.value = "";
       if (result.access_token) {
+        clearPendingSignupEmail();
+        showOtpPanel(false);
         setSession(result);
         await loadPreferences();
         updateAccountStatus();
         await loadFeed();
         setAccountMessage(`帳號已建立並登入 ${result.user?.email || email}`);
       } else {
-        setAccountMessage("帳號已建立。請先到信箱完成驗證，再回來登入。");
+        pendingSignupEmail = email;
+        try { sessionStorage.setItem(pendingSignupEmailKey, email); } catch { /* kept in memory */ }
+        showOtpPanel(true);
+        startResendCooldown(60);
+        setAccountMessage(`如果 ${email} 可建立帳號，Supabase 已寄出 6 位驗證碼。請輸入信件中的數字。`);
       }
     } catch (error) {
       setAccountMessage(error.message || "建立帳號失敗，請稍後再試。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifySignupOtp() {
+    const email = pendingSignupEmail || accountEmailInput.value.trim();
+    const token = otpInput.value.trim();
+    if (!email) {
+      setAccountMessage("請先輸入註冊 Email 並建立帳號。");
+      return;
+    }
+    if (!/^\d{6}$/.test(token)) {
+      setAccountMessage("請輸入信件中的 6 位數驗證碼。");
+      otpInput.focus();
+      return;
+    }
+
+    setAccountMessage("正在驗證 Email…");
+    setBusy(true);
+    try {
+      const result = await authRequest("/auth/v1/verify", { type: "email", email, token });
+      if (!result.access_token) throw new Error("驗證完成，但登入工作階段未建立，請重新登入。");
+      clearPendingSignupEmail();
+      showOtpPanel(false);
+      otpInput.value = "";
+      accountPasswordInput.value = "";
+      setSession(result);
+      await loadPreferences();
+      await loadFeed();
+      setAccountMessage(`Email 已驗證並登入 ${result.user?.email || email}`);
+    } catch (error) {
+      setAccountMessage(error.message || "驗證失敗，請確認驗證碼是否輸入正確或已過期。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resendSignupOtp() {
+    const email = pendingSignupEmail || accountEmailInput.value.trim();
+    if (!email) {
+      setAccountMessage("請先輸入註冊 Email 並建立帳號。");
+      return;
+    }
+    if (resendCooldownSeconds > 0) return;
+
+    setAccountMessage("正在重新寄送驗證碼…");
+    setBusy(true);
+    try {
+      await authRequest("/auth/v1/resend", { type: "signup", email });
+      pendingSignupEmail = email;
+      try { sessionStorage.setItem(pendingSignupEmailKey, email); } catch { /* kept in memory */ }
+      showOtpPanel(true);
+      startResendCooldown(60);
+      setAccountMessage("已重新寄出驗證碼，請檢查收件匣與垃圾郵件。");
+    } catch (error) {
+      setAccountMessage(error.message || "目前無法重新寄送，請稍後再試。");
     } finally {
       setBusy(false);
     }
@@ -283,10 +380,13 @@
     return payload;
   }
 
-  async function authRequest(path, body) {
+  async function authRequest(path, body, { method = "POST", token } = {}) {
     const response = await fetch(`${supabaseUrl}${path}`, {
-      method: "POST",
-      headers: { apikey: anonKey, "content-type": "application/json" },
+      method,
+      headers: {
+        apikey: anonKey, "content-type": "application/json",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify(body),
     });
     const result = await response.json().catch(() => ({}));
@@ -319,12 +419,56 @@
     try { sessionStorage.removeItem(sessionKey); } catch { /* ignore */ }
   }
 
+  function readPendingSignupEmail() {
+    try { return sessionStorage.getItem(pendingSignupEmailKey) || ""; }
+    catch { return ""; }
+  }
+
+  function clearPendingSignupEmail() {
+    pendingSignupEmail = "";
+    try { sessionStorage.removeItem(pendingSignupEmailKey); } catch { /* ignore */ }
+  }
+
+  function showOtpPanel(show) {
+    if (!otpPanel) return;
+    otpPanel.hidden = !show;
+    otpPanel.style.display = show ? "grid" : "none";
+    if (!show && resendCooldownTimer) {
+      clearInterval(resendCooldownTimer);
+      resendCooldownTimer = null;
+      resendCooldownSeconds = 0;
+      updateResendButton();
+    }
+    if (show) otpInput.focus();
+  }
+
+  function startResendCooldown(seconds) {
+    resendCooldownSeconds = seconds;
+    if (resendCooldownTimer) clearInterval(resendCooldownTimer);
+    updateResendButton();
+    resendCooldownTimer = setInterval(() => {
+      resendCooldownSeconds = Math.max(0, resendCooldownSeconds - 1);
+      updateResendButton();
+      if (resendCooldownSeconds === 0) {
+        clearInterval(resendCooldownTimer);
+        resendCooldownTimer = null;
+      }
+    }, 1000);
+  }
+
+  function updateResendButton() {
+    if (!resendOtpButton) return;
+    resendOtpButton.disabled = resendCooldownSeconds > 0;
+    resendOtpButton.textContent = resendCooldownSeconds > 0 ? `重新寄送（${resendCooldownSeconds} 秒）` : "重新寄送驗證碼";
+  }
+
   function readSession() {
     try { return JSON.parse(sessionStorage.getItem(sessionKey) || "null"); }
     catch { return null; }
   }
 
   function updateAccountStatus(message) {
+    showProfileName();
     if (session?.access_token) {
       if (signInButton) signInButton.hidden = true;
       if (signUpButton) signUpButton.hidden = true;
@@ -342,9 +486,53 @@
     if (status) status.textContent = message;
   }
 
+  function showProfileName() {
+    if (!profileDetails) return;
+    const user = session?.access_token ? session.user : null;
+    const name = typeof user?.user_metadata?.display_name === "string" ? user.user_metadata.display_name : "";
+    const accountChanged = (user?.id || "") !== (profileDetails.dataset.user || "");
+    profileDetails.hidden = !user;
+    if (accountChanged || name !== (profileDetails.dataset.name || "")) {
+      profileNameInput.value = name;
+      if (accountChanged) profileNameStatus.textContent = "";
+    }
+    profileDetails.dataset.user = user?.id || "";
+    profileDetails.dataset.name = name;
+    profileDisplayName.textContent = name || "我的法訊";
+    profileAvatar.textContent = Array.from(name)[0] || "我";
+  }
+
+  async function saveProfileName(event) {
+    event.preventDefault();
+    const userId = session?.user?.id;
+    if (!userId) return;
+    const name = profileNameInput.value.trim();
+    if (name.length > 60) {
+      profileNameStatus.textContent = "名字最多 60 字元。";
+      return;
+    }
+    profileNameSave.disabled = true;
+    profileNameStatus.textContent = "正在儲存…";
+    try {
+      const token = await accessToken();
+      if (!token || session?.user?.id !== userId) return;
+      const user = await authRequest("/auth/v1/user", { data: { display_name: name } }, { method: "PUT", token });
+      if (session?.user?.id !== userId || user.id !== userId) return;
+      setSession({ ...session, user });
+      profileNameInput.value = name;
+      profileNameStatus.textContent = "已儲存名字。";
+    } catch (error) {
+      if (session?.user?.id === userId) profileNameStatus.textContent = error.message || "名字暫時無法儲存。";
+    } finally {
+      profileNameSave.disabled = false;
+    }
+  }
+
   function setBusy(busy) {
     if (signInButton) signInButton.disabled = busy;
     if (signUpButton) signUpButton.disabled = busy;
+    if (verifyOtpButton) verifyOtpButton.disabled = busy;
+    if (resendOtpButton) resendOtpButton.disabled = busy || resendCooldownSeconds > 0;
   }
 
   function cleanBase(value) {

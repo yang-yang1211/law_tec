@@ -75,11 +75,11 @@ function escapeHtml(text) {
 
 function linkPageHtml(linkToken) {
   const body = linkToken
-    ? `<p class="mock">模擬登入：正式版會改用網站帳號登入</p>
+    ? `<p class="mock">測試流程：網站登入驗證尚未接上。請勿輸入真實帳號資料；本頁只使用測試帳號 ID。</p>
       <form method="post" action="/line/link">
         <input type="hidden" name="linkToken" value="${escapeHtml(linkToken)}">
-        <label>網站帳號 ID<input name="webUserId" value="demo-web-user" required></label>
-        <button type="submit">登入並連結 LINE</button>
+        <label>測試網站帳號 ID<input name="webUserId" value="demo-web-user" required></label>
+        <button type="submit">以測試帳號連結 LINE</button>
       </form>`
     : `<p>連結網址不完整，請回到 LINE 重新輸入「連結」。</p>`;
   return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">

@@ -148,9 +148,9 @@
       }
 
       container.replaceChildren(el("div", { class: "ls" }, [
-        el("span", { class: "ls-mock", text: "模擬環境：尚未串接 LINE API" }),
+        el("span", { class: "ls-mock", text: "測試工具：使用 demo-web-user；設定暫存於測試伺服器，重啟後清除" }),
         el("h3", { text: "LINE 通知設定" }),
-        el("p", { class: "ls-note", text: "只會通知已核對官方來源的重要更新，並附上來源連結。" }),
+        el("p", { class: "ls-note", text: "此頁用來測試 LINE API 與通知偏好，不會連結目前登入的網站帳號，也不是正式通知設定頁。" }),
         linkSection,
         el("section", {}, [
           el("label", {}, [consent, "我同意法訊雷達透過 LINE 傳送符合我關注項目的法訊通知。可隨時撤回。"]),

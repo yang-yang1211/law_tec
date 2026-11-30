@@ -6,7 +6,7 @@ const store = require("./store");
 
 // 資料契約 v1 標籤詞彙；新增前要先在 Issue #1 記錄
 const TOPIC_TAGS = ["租屋權益", "學生打工", "勞動保障"];
-const AUDIENCE_TAGS = ["租屋族", "學生"];
+const AUDIENCE_TAGS = ["租屋族", "學生", "勞工"];
 
 function defaultPreferences() {
   return {

@@ -49,7 +49,7 @@ export default {
       // verified items that have both a usable source and a citable passage.
       const terms = [...new Set([question, ...plan.terms])].slice(0, 10);
       const textRows = plan.article
-        ? await callRpc(supabase, token, "search_news_article", { document_title: plan.article.law, article_number: plan.article.number })
+        ? await searchArticle(supabase, token, plan.article)
         : (await Promise.all(terms.map((queryText) => callRpc(supabase, token, "search_news_text", {
           query_text: queryText,
           result_limit: DEFAULT_RESULT_LIMIT,
@@ -113,6 +113,12 @@ async function callRpc(supabase, token, name, args) {
   }
   const rows = await response.json();
   return Array.isArray(rows) ? rows : [];
+}
+
+async function searchArticle(supabase, token, { law, number }) {
+  const matches = await callRpc(supabase, token, "search_news_article", { document_title: law, article_number: number });
+  if (matches.length) return matches;
+  return callRpc(supabase, token, "search_news_text", { query_text: `${law}第${number}條`, result_limit: DEFAULT_RESULT_LIMIT });
 }
 
 function normalizeHit(row) {
