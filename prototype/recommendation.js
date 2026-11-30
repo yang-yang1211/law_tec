@@ -152,7 +152,7 @@ function latestNewsItems(items) {
 function matchesQuery(item, query) {
   const q = (query || "").trim().toLowerCase();
   if (q === "") return true; // 沒輸入就全部顯示
-  const text = [item.title, item.summary]
+  const text = [item.title, item.feedTitle, item.summary]
     .concat(item.topicTags || [], item.audienceTags || [])
     .join(" ")
     .toLowerCase();
