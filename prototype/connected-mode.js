@@ -22,10 +22,8 @@
   const accountForm = document.querySelector("#account-form");
   const accountEmailInput = document.querySelector("#account-email");
   const accountPasswordInput = document.querySelector("#account-password");
-  const otpPanel = document.querySelector("#account-otp-panel");
-  const otpInput = document.querySelector("#account-otp");
-  const verifyOtpButton = document.querySelector("#account-verify-otp");
-  const resendOtpButton = document.querySelector("#account-resend-otp");
+  const signupConfirmationPanel = document.querySelector("#account-confirmation-panel");
+  const resendConfirmationButton = document.querySelector("#account-resend-confirmation");
 
   window.LAW_RADAR_CONNECTED_MODE = { enabled, refreshFeed, sendChat, savePreferences };
 
@@ -66,8 +64,7 @@
     await signIn();
   });
   signUpButton.addEventListener("click", signUp);
-  verifyOtpButton.addEventListener("click", verifySignupOtp);
-  resendOtpButton.addEventListener("click", resendSignupOtp);
+  resendConfirmationButton.addEventListener("click", resendSignupConfirmation);
   signOutButton.addEventListener("click", signOut);
   profileNameForm?.addEventListener("submit", saveProfileName);
   document.querySelector("#save-interests").addEventListener("click", () => {
@@ -75,16 +72,30 @@
     setTimeout(() => savePreferences().then(refreshFeed), 0);
   });
 
-  if (session?.access_token) {
+  const authCallback = readEmailAuthCallback();
+  if (authCallback?.session) {
+    showSignedOutFeed();
     clearPendingSignupEmail();
+    showSignupConfirmationPanel(false);
+    setAccountMessage("驗證連結已返回網站，正在完成登入…");
+    void completeEmailLinkLogin(authCallback.session);
+  } else if (authCallback?.error) {
+    showSignedOutFeed();
+    if (pendingSignupEmail) accountEmailInput.value = pendingSignupEmail;
+    showSignupConfirmationPanel(Boolean(pendingSignupEmail));
+    updateAccountStatus();
+    setAccountMessage(`驗證連結無法使用：${authCallback.error}。請登入，或重新寄送驗證信。`);
+  } else if (session?.access_token) {
+    clearPendingSignupEmail();
+    showSignupConfirmationPanel(false);
     updateAccountStatus();
     refreshFeed();
   } else {
     showSignedOutFeed();
     if (pendingSignupEmail) {
       accountEmailInput.value = pendingSignupEmail;
-      showOtpPanel(true);
-      setAccountMessage(`請輸入寄到 ${pendingSignupEmail} 的 6 位驗證碼。`);
+      showSignupConfirmationPanel(true);
+      setAccountMessage(`請到 ${pendingSignupEmail} 的信箱點擊驗證連結，完成後返回網站登入。`);
     }
   }
 
@@ -98,7 +109,7 @@
       const result = await authRequest("/auth/v1/token?grant_type=password", { email, password });
       if (!result.access_token) throw new Error("登入未完成，請確認 Email 驗證狀態與密碼。");
       clearPendingSignupEmail();
-      showOtpPanel(false);
+      showSignupConfirmationPanel(false);
       accountPasswordInput.value = "";
       setSession(result);
       await loadPreferences();
@@ -125,7 +136,7 @@
       accountPasswordInput.value = "";
       if (result.access_token) {
         clearPendingSignupEmail();
-        showOtpPanel(false);
+        showSignupConfirmationPanel(false);
         setSession(result);
         await loadPreferences();
         updateAccountStatus();
@@ -134,9 +145,9 @@
       } else {
         pendingSignupEmail = email;
         try { sessionStorage.setItem(pendingSignupEmailKey, email); } catch { /* kept in memory */ }
-        showOtpPanel(true);
+        showSignupConfirmationPanel(true);
         startResendCooldown(60);
-        setAccountMessage(`如果 ${email} 可建立帳號，Supabase 已寄出 6 位驗證碼。請輸入信件中的數字。`);
+        setAccountMessage(`如果 ${email} 可建立帳號，Supabase 已寄出驗證信。請點擊信中的連結；完成後會返回本網站。`);
       }
     } catch (error) {
       setAccountMessage(error.message || "建立帳號失敗，請稍後再試。");
@@ -145,40 +156,36 @@
     }
   }
 
-  async function verifySignupOtp() {
-    const email = pendingSignupEmail || accountEmailInput.value.trim();
-    const token = otpInput.value.trim();
-    if (!email) {
-      setAccountMessage("請先輸入註冊 Email 並建立帳號。");
-      return;
-    }
-    if (!/^\d{6}$/.test(token)) {
-      setAccountMessage("請輸入信件中的 6 位數驗證碼。");
-      otpInput.focus();
+  async function completeEmailLinkLogin(linkSession) {
+    setBusy(true);
+    let user;
+    try {
+      user = await authRequest("/auth/v1/user", undefined, {
+        method: "GET",
+        token: linkSession.access_token,
+      });
+      if (!user?.id) throw new Error("Supabase 沒有回傳已驗證帳號資訊。");
+    } catch {
+      clearSession();
+      updateAccountStatus();
+      setAccountMessage("驗證連結已返回網站，但自動登入未完成。請使用註冊時的 Email 和密碼登入。");
+      setBusy(false);
       return;
     }
 
-    setAccountMessage("正在驗證 Email…");
-    setBusy(true);
+    setSession({ ...linkSession, user });
     try {
-      const result = await authRequest("/auth/v1/verify", { type: "email", email, token });
-      if (!result.access_token) throw new Error("驗證完成，但登入工作階段未建立，請重新登入。");
-      clearPendingSignupEmail();
-      showOtpPanel(false);
-      otpInput.value = "";
-      accountPasswordInput.value = "";
-      setSession(result);
       await loadPreferences();
-      await loadFeed();
-      setAccountMessage(`Email 已驗證並登入 ${result.user?.email || email}`);
-    } catch (error) {
-      setAccountMessage(error.message || "驗證失敗，請確認驗證碼是否輸入正確或已過期。");
+    } catch {
+      // The email is verified even if loading optional account preferences fails.
     } finally {
       setBusy(false);
     }
+    await loadFeed();
+    setAccountMessage(`Email 已驗證並登入 ${user.email || ""}`);
   }
 
-  async function resendSignupOtp() {
+  async function resendSignupConfirmation() {
     const email = pendingSignupEmail || accountEmailInput.value.trim();
     if (!email) {
       setAccountMessage("請先輸入註冊 Email 並建立帳號。");
@@ -186,15 +193,15 @@
     }
     if (resendCooldownSeconds > 0) return;
 
-    setAccountMessage("正在重新寄送驗證碼…");
+    setAccountMessage("正在重新寄送驗證信…");
     setBusy(true);
     try {
       await authRequest("/auth/v1/resend", { type: "signup", email });
       pendingSignupEmail = email;
       try { sessionStorage.setItem(pendingSignupEmailKey, email); } catch { /* kept in memory */ }
-      showOtpPanel(true);
+      showSignupConfirmationPanel(true);
       startResendCooldown(60);
-      setAccountMessage("已重新寄出驗證碼，請檢查收件匣與垃圾郵件。");
+      setAccountMessage("已重新寄出驗證信，請檢查收件匣與垃圾郵件。");
     } catch (error) {
       setAccountMessage(error.message || "目前無法重新寄送，請稍後再試。");
     } finally {
@@ -429,17 +436,16 @@
     try { sessionStorage.removeItem(pendingSignupEmailKey); } catch { /* ignore */ }
   }
 
-  function showOtpPanel(show) {
-    if (!otpPanel) return;
-    otpPanel.hidden = !show;
-    otpPanel.style.display = show ? "grid" : "none";
+  function showSignupConfirmationPanel(show) {
+    if (!signupConfirmationPanel) return;
+    signupConfirmationPanel.hidden = !show;
+    signupConfirmationPanel.style.display = show ? "grid" : "none";
     if (!show && resendCooldownTimer) {
       clearInterval(resendCooldownTimer);
       resendCooldownTimer = null;
       resendCooldownSeconds = 0;
       updateResendButton();
     }
-    if (show) otpInput.focus();
   }
 
   function startResendCooldown(seconds) {
@@ -457,9 +463,36 @@
   }
 
   function updateResendButton() {
-    if (!resendOtpButton) return;
-    resendOtpButton.disabled = resendCooldownSeconds > 0;
-    resendOtpButton.textContent = resendCooldownSeconds > 0 ? `重新寄送（${resendCooldownSeconds} 秒）` : "重新寄送驗證碼";
+    if (!resendConfirmationButton) return;
+    resendConfirmationButton.disabled = resendCooldownSeconds > 0;
+    resendConfirmationButton.textContent = resendCooldownSeconds > 0 ? `重新寄送（${resendCooldownSeconds} 秒）` : "重新寄送驗證信";
+  }
+
+  function readEmailAuthCallback() {
+    if (!location.hash) return null;
+    const params = new URLSearchParams(location.hash.slice(1));
+    const authKeys = ["access_token", "refresh_token", "error", "error_code", "error_description", "type"];
+    if (!authKeys.some((key) => params.has(key))) return null;
+
+    const accessTokenValue = params.get("access_token");
+    const refreshTokenValue = params.get("refresh_token");
+    const expiresIn = Number(params.get("expires_in")) || null;
+    const expiresAt = Number(params.get("expires_at")) || (expiresIn ? Math.floor(Date.now() / 1000) + expiresIn : null);
+    const error = params.get("error_description") || params.get("msg") || params.get("error_code") || params.get("error");
+    const callback = {
+      session: accessTokenValue ? {
+        access_token: accessTokenValue,
+        refresh_token: refreshTokenValue,
+        token_type: params.get("token_type") || "bearer",
+        expires_in: expiresIn,
+        expires_at: expiresAt,
+      } : null,
+      error: error || "",
+    };
+
+    // Supabase returns session tokens in the URL fragment. Remove them before other page code can retain the URL.
+    history.replaceState({}, document.title, `${location.pathname}${location.search}`);
+    return callback;
   }
 
   function readSession() {
@@ -531,8 +564,7 @@
   function setBusy(busy) {
     if (signInButton) signInButton.disabled = busy;
     if (signUpButton) signUpButton.disabled = busy;
-    if (verifyOtpButton) verifyOtpButton.disabled = busy;
-    if (resendOtpButton) resendOtpButton.disabled = busy || resendCooldownSeconds > 0;
+    if (resendConfirmationButton) resendConfirmationButton.disabled = busy || resendCooldownSeconds > 0;
   }
 
   function cleanBase(value) {
